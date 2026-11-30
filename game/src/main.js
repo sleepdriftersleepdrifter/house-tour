@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CONFIG } from './config.js';
 import { parseDebug, installDebug } from './debug.js';
 
@@ -8,15 +10,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x203040);
+scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, CONFIG.camera.near, CONFIG.camera.far);
-camera.position.set(0, 0, 3);
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(2, 3, 4);
-scene.add(sun);
-const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xe0a040 }));
-scene.add(cube);
+camera.position.set(...CONFIG.viewer.startPos);
+camera.lookAt(...CONFIG.viewer.startTarget);
 
 const render = () => renderer.render(scene, camera);
 
@@ -32,13 +29,30 @@ addEventListener('resize', resize);
 const markReady = installDebug({ renderer, camera, scene, render }, dbg);
 resize();
 
-if (dbg.freeze) {
-  cube.rotation.set(0.5, 0.7, 0); // deterministic frame, no animation loop
-  render();
-} else {
-  renderer.setAnimationLoop((t) => {
-    cube.rotation.set(t / 1000, t / 1500, 0);
-    render();
+// Unlit baked mesh: the photos already contain the lighting.
+async function loadHouse() {
+  const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
+  const mats = new Map();
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.material;
+    if (!mats.has(src)) mats.set(src, new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide }));
+    o.material = mats.get(src);
   });
+  scene.add(gltf.scene);
+  // Wait for textures to finish uploading before the first frame.
+  render();
 }
-markReady();
+
+let controls = null;
+if (!dbg.freeze) {
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(...CONFIG.viewer.startTarget);
+  controls.update();
+  renderer.setAnimationLoop(() => { controls.update(); render(); });
+}
+
+loadHouse().then(() => {
+  render();
+  markReady();
+});
