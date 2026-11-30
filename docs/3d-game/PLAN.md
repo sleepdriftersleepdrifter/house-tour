@@ -121,7 +121,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | done |
 | P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | P0.1 | S+ | done |
 | P0.3 | CI: GitHub Actions workflow (`ci` check) | P0.2 | S | done |
-| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | todo |
+| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | blocked (Done-when needs 40k–60k triangles but `50k.dam` decodes to 115,743 tris / 162,825 verts, 37 chunks, all `chunk_simple`; the decode is verified: indices are in range and showcase.js uses them as plain triangle indices; not loosening the check, human to decide: widen the range or decimate) |
 | P1.2 | Mesh sanity tests against sweep data | P1.1 | S | todo |
 | P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | todo |
 | P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | todo |
@@ -898,7 +898,11 @@ message chunk_quantized {
 The file starts `0a de 8c 01 0a d2 71 …`: field 1 (`chunk`, simple), so expect `chunk_simple`.
 
 ### 9.2 Material → texture mapping
-*To be filled in by P1.1* (e.g. `material_name` "…_000" → `texture_jpg_high/…_50k_000.jpg`; the `.N.jpg` files
+*Filled in by P1.1.* Each chunk's `material_name` is already a file name (`<prefix>_NNN.jpg`, NNN = 000…012, 13 materials).
+The glTF image URI is `../../<archive>/<prefix>_texture_jpg_high/<material_name>`, and all 13 files exist. Each file is
+512×512. The `.N.jpg` siblings (`_000.1.jpg` … `_000.19.jpg`, 20 per material) are not referenced by the mesh; likely
+alternate tiles/levels (not investigated). Mesh facts: 115,743 triangles (not ~50k as the file name suggests); UVs unquantized floats.
+(Old stub text:) (e.g. `material_name` "…_000" → `texture_jpg_high/…_50k_000.jpg`; the `.N.jpg` files
 are likely sub-tiles or mip levels. Document what they turn out to be).
 
 ### 9.3 Tile naming
