@@ -46,18 +46,19 @@ flowchart LR
   B -->|retry once with the next model up| H
 ```
 
-**Prompt for every session** (copy and paste; change nothing but the branch name if you choose another):
+**Prompt for every session** (copy and paste):
 
-> Follow CLAUDE.md. Work on and push to branch `ccr-68ec88f5-h866gy`. Do exactly one task: the next one on the status board.
+> Follow CLAUDE.md. Work on and push to branch `3d-game`. Do exactly one task: the next one on the status board.
 
-All sessions must share **one integration branch**. That's how each new session sees the status board
-and code left by the previous one. Use the branch above, or create your own (e.g. `3d-game`) from it
-and put its name in the prompt.
+All sessions share **one integration branch, `3d-game`**. That's how each new session sees the status
+board and code left by the previous one. The repo deletes branches automatically when their PR merges,
+so `3d-game` disappears after every merge to `main`. That's fine: the next session recreates it from
+`main` (CLAUDE.md step 1), and `main` then holds everything that was merged.
 
 **Your only manual steps:**
 1. Start sessions and pick the model shown in the task's **Model** column.
 2. On `blocked`, start one retry on the next model up (S → S+ → O). If Opus is blocked too, read the reason. It usually needs a decision from you.
-3. At M3 (or whenever you want it live), merge the integration branch into `main` with a PR. GitHub Pages serves `main`, and agents never push to `main`.
+3. At each milestone (M1, M2, M3), or whenever you want it live, open a PR from `3d-game` into `main` and merge it. GitHub Pages serves `main`, and agents never push to `main`. Don't start a session while a merge is in progress.
 4. *(Optional)* the 5-minute phone check in Appendix A.
 
 ### 0.2 Which model to use

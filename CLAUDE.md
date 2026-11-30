@@ -5,7 +5,10 @@ walkable 3D version of it (desktop + mobile + installable) **entirely with codin
 The plan, task cards and status board are in [`docs/3d-game/PLAN.md`](docs/3d-game/PLAN.md).
 
 ## Workflow — exactly one task per session
-1. `git pull` the branch you were told to use. The status board on that branch is the source of truth.
+1. Get onto the integration branch you were told to use (normally `3d-game`):
+   `git fetch origin && (git checkout -B 3d-game origin/3d-game || git checkout -B 3d-game origin/main)`.
+   If the remote branch doesn't exist, it was auto-deleted after a merge into `main`; recreating it from
+   `origin/main` is expected. Push with `git push -u origin 3d-game`. The status board on this branch is the source of truth.
 2. Read **only** PLAN.md §1 (status board): `sed -n '/^## 1. Status board/,/^```mermaid/p' docs/3d-game/PLAN.md`.
    The next task is the first `todo` row whose **Depends on** tasks are all `done`. Skip *(optional)* rows.
    If nothing is eligible (everything is done or blocked), report that and stop.
