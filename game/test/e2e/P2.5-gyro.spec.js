@@ -5,6 +5,8 @@ import thresholds from '../thresholds.json' with { type: 'json' };
 
 const T = thresholds['P2.5'];
 test.describe.configure({ timeout: 90000 });
+// These tests check angles, not pixels: render at 1x so SwiftShader (software GL) doesn't starve the other CI worker.
+test.use({ deviceScaleFactor: 1 });
 
 const open = async (page, query = '?gyro=fake') => {
   await page.goto('/' + query);
@@ -25,7 +27,7 @@ async function settle(page) {
     good = Math.abs(wrap(p.yaw - prev.yaw)) < 0.2 && Math.abs(p.pitch - prev.pitch) < 0.2 ? good + 1 : 0;
     prev = p;
     return good >= 3;
-  }, { timeout: 40000, intervals: [50] }).toBe(true);
+  }, { timeout: 40000, intervals: [100] }).toBe(true);
   return prev;
 }
 const send = async (page, a, angle = 0) => { await gyro(page, a, angle); return settle(page); };
