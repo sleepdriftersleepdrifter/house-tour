@@ -1,6 +1,7 @@
 // Hand-written velocity integrator. Reads only the mixer's intents (no DOM).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { createBody } from './collision.js';
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -10,6 +11,8 @@ export function createController(camera, mixer) {
   const maxPitch = P.maxPitchDeg * Math.PI / 180;
   const vel = new THREE.Vector3();
   let yaw = 0, pitch = 0;
+  let body = null; // capsule body once a collision BVH is attached (P2.2)
+  const eye = CONFIG.camera.eyeHeight;
 
   const applyRotation = () => {
     if (mixer.absOrientation) {
@@ -48,6 +51,15 @@ export function createController(camera, mixer) {
       vel.x += (tx - vel.x) * a;
       vel.z += (tz - vel.z) * a;
       const moving = Math.abs(vel.x) + Math.abs(vel.z) > 1e-4;
+      if (body) {
+        const px = camera.position.x, py = camera.position.y, pz = camera.position.z;
+        body.step(vel.x * dt, vel.z * dt, dt);
+        camera.position.set(body.feet.x, body.feet.y + eye, body.feet.z);
+        const moved = Math.abs(camera.position.x - px) + Math.abs(camera.position.y - py) + Math.abs(camera.position.z - pz) > 1e-6;
+        // Pressed into a wall: don't keep a phantom velocity along the blocked axis.
+        if (!moved) vel.set(0, 0, 0);
+        return moved || look.yaw !== 0 || look.pitch !== 0 || !!mixer.absOrientation;
+      }
       if (moving) {
         camera.position.x += vel.x * dt;
         camera.position.z += vel.z * dt;
@@ -55,11 +67,22 @@ export function createController(camera, mixer) {
       return moving || look.yaw !== 0 || look.pitch !== 0 || !!mixer.absOrientation;
     },
     setPose({ pos, yawDeg, pitchDeg } = {}) {
-      if (pos) camera.position.set(pos[0], pos[1], pos[2]);
+      if (pos) {
+        camera.position.set(pos[0], pos[1], pos[2]);
+        if (body) { body.set(pos[0], pos[1] - eye, pos[2]); vel.set(0, 0, 0); }
+      }
       if (yawDeg != null) yaw = yawDeg * Math.PI / 180;
       if (pitchDeg != null) pitch = pitchDeg * Math.PI / 180;
       applyRotation();
     },
-    getState: () => ({ pos: camera.position.toArray(), yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, velocity: vel.toArray() }),
+    /** Attach (or detach with null) the collision BVH. The camera's current position becomes the feet. */
+    setCollider(bvh) {
+      body = bvh ? createBody(bvh) : null;
+      if (body) body.set(camera.position.x, camera.position.y - eye, camera.position.z);
+    },
+    getState: () => ({
+      pos: camera.position.toArray(), yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, velocity: vel.toArray(),
+      onGround: body ? body.onGround : null, floorIndex: body ? body.floorIndex() : null,
+    }),
   };
 }
