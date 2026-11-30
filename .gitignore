@@ -1,1 +1,4 @@
 thumbs.db
+node_modules/
+test-results/
+tools/out/

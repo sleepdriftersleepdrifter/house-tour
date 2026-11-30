@@ -118,7 +118,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 
 | ID | Task | Depends on | Model | Status |
 |----|------|------------|-------|--------|
-| P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | todo |
+| P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | done |
 | P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | P0.1 | S+ | todo |
 | P0.3 | CI: GitHub Actions workflow (`ci` check) | P0.2 | S | todo |
 | P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | todo |
