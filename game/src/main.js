@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CONFIG } from './config.js';
+import { createMixer } from './input/mixer.js';
+import { attachKeyboardMouse } from './input/keyboardMouse.js';
+import { createController } from './player/controller.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -12,8 +14,14 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, CONFIG.camera.near, CONFIG.camera.far);
-camera.position.set(...CONFIG.viewer.startPos);
-camera.lookAt(...CONFIG.viewer.startTarget);
+const mixer = createMixer();
+const player = createController(camera, mixer);
+if (dbg.freeze) {
+  camera.position.set(...CONFIG.viewer.startPos);
+  camera.lookAt(...CONFIG.viewer.startTarget);
+} else {
+  player.setPose({ pos: CONFIG.player.startPos, yawDeg: 0, pitchDeg: 0 });
+}
 
 const render = () => renderer.render(scene, camera);
 
@@ -26,7 +34,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const markReady = installDebug({ renderer, camera, scene, render }, dbg);
+const markReady = installDebug({ renderer, camera, scene, render, player: dbg.freeze ? null : player }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting.
@@ -44,13 +52,16 @@ async function loadHouse() {
   render();
 }
 
-let controls = null;
 if (!dbg.freeze) {
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(...CONFIG.viewer.startTarget);
-  controls.update();
-  // Render on demand: a continuous loop starves software-GL environments (CI) for no benefit.
-  controls.addEventListener('change', render);
+  attachKeyboardMouse(mixer, renderer.domElement);
+  // Render only when the view changed: a continuous loop starves software-GL environments (CI).
+  let last = performance.now();
+  const tick = (now) => {
+    if (player.update((now - last) / 1000)) render();
+    last = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 loadHouse().then(() => {

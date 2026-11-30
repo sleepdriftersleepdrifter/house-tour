@@ -124,7 +124,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | done |
 | P1.2 | Mesh sanity tests against sweep data | P1.1 | S | done |
 | P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | done |
-| P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | todo |
+| P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | done |
 | P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | todo |
 | P2.3 | Spawn point, respawn, floor-fall guard | P2.2 | S | todo |
 | P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | todo |
