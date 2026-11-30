@@ -23,6 +23,7 @@ export function attachTouch(mixer, canvas, joystick) {
 
   const onDown = (e) => {
     if (e.pointerType !== 'touch') return;
+    if (e.target?.closest?.('[data-hud]')) return; // HUD buttons / toasts are not look or joystick touches
     const c = joystick.center();
     const inJoy = Math.hypot(e.clientX - c.x, e.clientY - c.y) <= R + J.hitPadPx;
     if (inJoy && joyId === null) { joyId = e.pointerId; setJoy(e.clientX, e.clientY); }

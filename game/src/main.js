@@ -8,6 +8,9 @@ import { buildCollisionGeometry, createBVH } from './player/collision.js';
 import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
 import { attachTouch } from './input/touch.js';
 import { createJoystick } from './ui/joystick.js';
+import { createGyro } from './input/gyro.js';
+import { createGyroButton } from './ui/gyroButton.js';
+import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
 import { parseDebug, installDebug } from './debug.js';
 
@@ -39,7 +42,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const markReady = installDebug({ renderer, camera, scene, render, player: dbg.freeze ? null : player }, dbg);
+const markReady = installDebug({ renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting.
@@ -54,16 +57,33 @@ async function loadHouse() {
   });
   scene.add(gltf.scene);
   if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
-  // Wait for textures to finish uploading before the first frame.
+  // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
+  // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
+  for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
+  await renderer.compileAsync(scene, camera);
   render();
 }
 
 let spawns = null;
+let gyro = null;
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement);
   if (matchMedia('(pointer: coarse)').matches) {
     attachTouch(mixer, renderer.domElement, createJoystick());
-    showStartOverlay();
+    let toast = null;
+    const button = createGyroButton(() => gyro.toggle());
+    gyro = createGyro({
+      mixer, fake: dbg.gyro === 'fake',
+      getYaw: () => player.getState().yaw * Math.PI / 180,
+      onChange: (s) => { button.set(s); if (s.available) toast?.close(); },
+      onFallback: (reason) => {
+        toast?.close();
+        toast = showToast(reason === 'denied'
+          ? 'Motion access was denied. Drag to look around instead.'
+          : 'No motion sensor found. Drag to look around instead.');
+      },
+    });
+    showStartOverlay(() => gyro.start());
   }
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
   let last = performance.now();
@@ -76,6 +96,7 @@ if (!dbg.freeze) {
         moved = true;
       }
     }
+    gyro?.update();
     if (player.update((now - last) / 1000) || moved) render();
     last = now;
     requestAnimationFrame(tick);
@@ -91,7 +112,10 @@ async function init() {
   if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
 }
 
-init().then(() => {
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+init().then(async () => {
   render();
+  // `ready` = the first real frame has been presented (the GPU work above is done), not merely submitted.
+  await nextFrame(); await nextFrame();
   markReady();
 });
