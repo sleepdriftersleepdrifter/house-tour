@@ -1,5 +1,5 @@
 // Debug/test hooks driven by URL params (see PLAN P0.2).
-// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8
+// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8&occlusion=0
 const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function parseDebug(search = location.search) {
@@ -19,6 +19,7 @@ export function parseDebug(search = location.search) {
     gyro: q.get('gyro'),
     quality: q.get('quality'),
     depthFormat: q.get('depthFormat'),
+    occlusion: num(q.get('occlusion')),
   };
 }
 

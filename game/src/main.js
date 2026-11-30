@@ -15,6 +15,8 @@ import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
 import { loadAtlas } from './render/meshAtlas.js';
+import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
+import { createSelector } from './sweeps/selector.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -54,6 +56,7 @@ resize();
 
 // Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
 const meshes = [];
+let houseBVH = null;
 async function loadHouse() {
   const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
   const mats = new Map();
@@ -74,7 +77,8 @@ async function loadHouse() {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
   scene.add(gltf.scene);
-  if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
+  if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(gltf.scene));
+  if (!dbg.freeze) player.setCollider(houseBVH);
   // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
   // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
   for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
@@ -129,26 +133,50 @@ async function initTiles() {
   tilesCtx.tiles = createTileLoader({ renderer, sweeps, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
 }
 
-// mode=projection: the mesh coloured by one sweep's panorama through the production projection material (P4.1).
-// `__game.projection` lets tests switch sweep, convention and meshtex without reloading.
+// mode=projection: the mesh coloured by sweep panoramas through the production projection material (P4.1), with
+// per-sweep depth cubes for occlusion (P4.3; ?occlusion=0 turns it off, ?depthFormat=rgba8 forces the packed path).
+// `__game.projection` lets tests switch sweep, position, occlusion, convention and meshtex without reloading.
 async function initProjection() {
   const { sweeps, tiles } = tilesCtx;
-  const proj = createProjectionMaterial({ slots: CONFIG.projection.slots[preset] });
+  const slots = CONFIG.projection.slots[preset];
+  const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
+  const proj = createProjectionMaterial({ slots, depthFormat });
+  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat });
+  const selector = createSelector(sweeps, houseBVH, { n: slots });
+  proj.setOcclusion(dbg.occlusion !== 0);
   const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
   const res = dbg.res ?? '1k';
+  const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
+  // Single sweep, camera at its centre (P4.1).
   const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {
-    proj.setSweep(sweeps[i], await tiles.get(i, res));
+    proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
     camera.position.fromArray(sweeps[i].pos);
-    camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
+    aim(yaw, pitch);
     render();
+  };
+  // Any eye position: the selector's N sweeps (P4.2), equal weights until P4.4's blending. Returns the active ids.
+  const showAt = async (pos, { yaw = 0, pitch = 0 } = {}) => {
+    selector.reset();
+    const ids = selector.select(new THREE.Vector3(...pos));
+    const cubes = await Promise.all(ids.map((id) => tiles.get(id, res)));
+    for (let k = 0; k < slots; k++) {
+      if (k < ids.length) proj.setSlot(k, sweeps[ids[k]], cubes[k], 1, depths.get(sweeps[ids[k]], ids));
+      else proj.clearSlot(k);
+    }
+    camera.position.fromArray(pos);
+    aim(yaw, pitch);
+    render();
+    return ids;
   };
   const i = dbg.sweep ?? 0;
   setMeshtex(false);
-  if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res));
+  if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
   else await showSweep(i);
   await renderer.compileAsync(scene, camera);
   window.__game.projection = {
-    proj, setMeshtex, sweeps, render, showSweep,
+    proj, setMeshtex, sweeps, render, showSweep, showAt,
+    setOcclusion: (on) => { proj.setOcclusion(on); render(); },
+    depthStats: () => depths.stats(),
     programs: () => renderer.info.programs.length,
     calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
   };
