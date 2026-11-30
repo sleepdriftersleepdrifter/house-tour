@@ -56,3 +56,10 @@ test('glTF validates with 0 errors; every image URI exists (relative to play/dat
     assert.ok(fs.existsSync(p), 'missing ' + im.uri);
   }
 });
+
+test('triangle count within thresholds.json range', () => {
+  const t = JSON.parse(fs.readFileSync(path.join(root, 'game/test/thresholds.json')))['P1.1'].triangles;
+  const j = JSON.parse(fs.readFileSync(path.join(data, 'house.gltf')));
+  const tris = j.meshes[0].primitives.reduce((n, p) => n + j.accessors[p.indices].count / 3, 0);
+  assert.ok(tris >= t.min && tris <= t.max, `triangles ${tris} not in ${t.min}-${t.max}`);
+});

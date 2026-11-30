@@ -121,7 +121,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | done |
 | P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | P0.1 | S+ | done |
 | P0.3 | CI: GitHub Actions workflow (`ci` check) | P0.2 | S | done |
-| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | blocked (Done-when needs 40k–60k triangles but `50k.dam` decodes to 115,743 tris / 162,825 verts, 37 chunks, all `chunk_simple`; the decode is verified: indices are in range and showcase.js uses them as plain triangle indices; not loosening the check, human to decide: widen the range or decimate) |
+| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | done |
 | P1.2 | Mesh sanity tests against sweep data | P1.1 | S | todo |
 | P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | todo |
 | P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | todo |
@@ -196,7 +196,7 @@ Everything needed is already in the repo. No modelling and no new downloads.
 
 | Asset | Path (under `cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/`) | Notes |
 |-------|------|-------|
-| Mesh | `da1a5ccd99d044f586788232864f0004_50k.dam` | 3.9 MB, ~50k triangles, protobuf. Schema below. |
+| Mesh | `da1a5ccd99d044f586788232864f0004_50k.dam` | 3.9 MB, **115,743 triangles** (measured by P1.1; the `50k` in the name is misleading), protobuf. Schema below. |
 | Mesh textures (high) | `…_50k_texture_jpg_high/*.jpg` | 260 files, baked onto the mesh UVs. Blurry but correct in world space. |
 | Mesh textures (low) | `…_50k_texture_jpg_low/*.jpg` | 26 files. |
 | Panorama tiles | `tiles/<sweepUuidNoDashes>/{512,1k,2k}_face{0-5}_{x}_{y}.jpg` | 171 sweeps × 126 tiles. A 512 px tile grid: 1×1 at 512, 2×2 at 1k, 4×4 at 2k. |
@@ -620,7 +620,7 @@ screenshot assertion in the harness (section 7).
   5. Group chunks by `material_name`, one glTF primitive per material. Map each `material_name` to its texture JPG in `texture_jpg_high/` and write the image `uri` as `../../cdn-1.matterport.com/…`, **relative to the served location** `play/data/house.gltf` (§5). Don't copy the JPGs. Write the mapping rule you found into §9.2 of this plan.
   6. Compute normals. Write the vertex count, triangle count and bounding box to stdout as JSON.
 - **Outputs:** `house.gltf`, `house.bin`, `tools/out/dam-report.json`.
-- **Done when:** `node tools/dam2gltf.mjs` is idempotent (byte-identical output on rerun); the glTF passes `gltf-validator` with 0 errors (run it with external-resource checks off, then separately assert in a test that every image URI, resolved against `<repo>/play/data/`, exists on disk); the triangle count is within 40k–60k.
+- **Done when:** `node tools/dam2gltf.mjs` is idempotent (byte-identical output on rerun); the glTF passes `gltf-validator` with 0 errors (run it with external-resource checks off, then separately assert in a test that every image URI, resolved against `<repo>/play/data/`, exists on disk); the triangle count is within the `P1.1.triangles` range in `game/test/thresholds.json` (100k–130k; widened by the human from 40k–60k because the file has 115,743 despite its `50k` name. The full mesh is kept, not decimated: 115k tris is cheap for WebGL even on phones, and decimation would hurt UV seams, collision and occlusion accuracy).
 
 #### P1.2 Mesh sanity tests
 - **Goal:** prove the mesh and the sweep poses share one coordinate frame.
@@ -913,7 +913,7 @@ are likely sub-tiles or mip levels. Document what they turn out to be).
 - **Sweep**: one scanner position, which gives one 360° panorama.
 - **Projection mapping**: colouring the mesh by casting a sweep's panorama onto it from the sweep's position.
 - **Active set**: the N sweeps currently bound to the shader.
-- **BVH**: bounding volume hierarchy, which makes raycasts and collision against 50k triangles fast.
+- **BVH**: bounding volume hierarchy, which makes raycasts and collision against ~115k triangles fast.
 - **Intent**: an input-agnostic request from the player (move vector, run, look delta, absolute orientation) produced by any input source.
 - **PWA**: progressive web app, a website with a manifest and service worker that can be installed to the home screen and run full-screen and offline.
 
