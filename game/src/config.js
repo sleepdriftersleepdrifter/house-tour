@@ -19,5 +19,8 @@ export const CONFIG = {
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)
   },
+  // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to /play/ (and at the dev server root).
+  sweepsUrl: './data/sweeps.json',
+  tiles: { baseUrl: '../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 225 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };

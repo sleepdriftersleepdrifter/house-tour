@@ -1,5 +1,5 @@
 // Debug/test hooks driven by URL params (see PLAN P0.2).
-// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8
+// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8
 const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function parseDebug(search = location.search) {
@@ -12,6 +12,7 @@ export function parseDebug(search = location.search) {
     fov: num(q.get('fov')),
     mode: q.get('mode') || 'meshtex',
     sweep: num(q.get('sweep')),
+    res: q.get('res'),
     freeze: q.get('freeze') === '1',
     w: num(q.get('w')),
     h: num(q.get('h')),
@@ -52,7 +53,9 @@ export function installDebug(ctx, dbg) {
       triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures,
       geometries: renderer.info.memory.geometries,
+      ...(ctx.tiles ? ctx.tiles.stats() : {}),
     }),
+    get tiles() { return ctx.tiles; },
     setCamera,
     getPlayer: () => (ctx.player
       ? { ...ctx.player.getState(), fov: camera.fov, yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }

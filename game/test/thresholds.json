@@ -41,5 +41,9 @@
     "yawTolDeg": 3,
     "dragYawTolDeg": 5,
     "noEventMs": 1000
+  },
+  "P3.2": {
+    "nonBlackMin": 0.95,
+    "sequence": 10
   }
 }
