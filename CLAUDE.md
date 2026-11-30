@@ -25,6 +25,11 @@ work around a failing acceptance check by loosening it.
 - All tunables go in `game/src/config.js`. All test thresholds go in `game/test/thresholds.json`, and they may only be tightened.
 - Pin exact dependency versions. No frameworks (plain JS + three.js).
 - Generated files in `game/public/data/` are committed and must be reproducible: rerunning the tool gives byte-identical output.
+- **Desktop and mobile are both first-class.** Input goes through `game/src/input/mixer.js`; the
+  controller never reads DOM events directly. Anything touching input, HUD or layout must pass e2e on
+  both the `desktop` and `mobile` Playwright projects. Keep the bottom-centre joystick area clear.
+- Phones get the Low quality preset (≤ 75 MB of textures). Never make a 2k tile request on Low.
+- The service worker must never precache the panorama tiles. Cache them at runtime with an entry cap.
 - Headless Chromium is pre-installed. Don't run `playwright install`. Launch with
   `--use-gl=angle --use-angle=swiftshader` and pass `--trace off`.
 
