@@ -128,6 +128,19 @@ test('P2.5 @mobile iOS-style permission: requested inside the start tap; denied 
   expect(await page.evaluate(() => window.__permCalls)).toEqual([{ activated: true }]);
 });
 
+test('P2.5 @mobile a look-drag that starts on the toast text still turns the view', async ({ page }) => {
+  await page.addInitScript(() => { DeviceOrientationEvent.requestPermission = async () => 'denied'; });
+  await open(page, '');
+  const box = await page.locator('#toast span').boundingBox();
+  const x0 = box.x + 10, y = box.y + box.height / 2; // inside the toast text
+  const y0 = (await player(page)).yaw;
+  await touch(page, 'start', [{ id: 1, x: x0, y }]);
+  for (let i = 1; i <= 5; i++) { await touch(page, 'move', [{ id: 1, x: x0 + i * 20, y }]); await page.waitForTimeout(30); }
+  await touch(page, 'end', []);
+  await expect.poll(async () => Math.abs(wrap((await player(page)).yaw - y0)), { timeout: 30000, intervals: [200] }).toBeGreaterThan(20);
+  await expect(page.locator('#toast')).toBeVisible(); // the toast itself did not react
+});
+
 test('P2.5 @mobile iOS-style permission granted: events then drive the camera', async ({ page }) => {
   await page.addInitScript(() => { DeviceOrientationEvent.requestPermission = async () => 'granted'; });
   await open(page, '');
