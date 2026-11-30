@@ -1,3 +1,15 @@
 {
-  "P1.1": { "triangles": { "min": 100000, "max": 130000 } }
+  "P1.1": {
+    "triangles": {
+      "min": 100000,
+      "max": 130000
+    }
+  },
+  "P1.2": {
+    "sweeps": 163,
+    "floorTolM": 0.15,
+    "floorFracMin": 0.9,
+    "rayRangeM": 25,
+    "rayFracMin": 0.95
+  }
 }
