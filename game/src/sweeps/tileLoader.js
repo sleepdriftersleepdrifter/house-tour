@@ -1,0 +1,143 @@
+// Runtime cube-map tile loader (P3.2). `get(sweepIndex, '1k'|'2k')` -> Promise<THREE.CubeTexture>.
+// Tiles are fetched, decoded with createImageBitmap and uploaded straight into the cube texture's face regions with
+// texSubImage2D: nothing is stitched on the CPU. Textures are cached in a byte-budgeted LRU (CONFIG.tiles.budgetMB).
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { createLRU } from './lru.js';
+
+const TILE = 512;
+const GRID = { '1k': 2, '2k': 4 }; // tiles per face edge
+const IDENTITY = [0, 1, 2, 3, 4, 5];
+
+export const cubeBytes = (res) => 6 * (GRID[res] * TILE) ** 2 * 4;
+
+const abortError = () => new DOMException('Aborted', 'AbortError');
+
+/**
+ * @param renderer  THREE.WebGLRenderer (WebGL2)
+ * @param sweeps    sweeps.json `sweeps` array (needs `tileDir`)
+ * @param opts      { baseUrl, budgetBytes, faceMap } - faceMap[tileFace] = three.js cube face (P3.3 calibration; identity until then)
+ */
+export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY }) {
+  const gl = renderer.getContext();
+  const inflight = new Map(); // key -> { promise, controller, waiters, texture }
+  let hits = 0, misses = 0, aborted = 0, tilesFetched = 0;
+
+  const lru = createLRU({ budgetBytes, onEvict: (_k, tex) => tex.dispose() });
+  const keyOf = (i, res) => `${i}:${res}`;
+
+  // A CubeTexture whose six faces are allocated on the GPU (texStorage via three) but hold no CPU pixels.
+  function allocate(res) {
+    const size = GRID[res] * TILE;
+    const faces = Array.from({ length: 6 }, () => ({ isDataTexture: true, image: { data: null, width: size, height: size } }));
+    const tex = new THREE.CubeTexture(faces);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.format = THREE.RGBAFormat;
+    tex.type = THREE.UnsignedByteType;
+    tex.needsUpdate = true;
+    renderer.initTexture(tex);
+    tex.image = null; // drop the placeholders; the GPU storage stays
+    tex.userData.bytes = cubeBytes(res);
+    return tex;
+  }
+
+  function upload(tex, face, tx, ty, bitmap) {
+    const glTex = renderer.properties.get(tex).__webglTexture;
+    const st = renderer.state;
+    st.bindTexture(gl.TEXTURE_CUBE_MAP, glTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + faceMap[face], 0, tx * TILE, ty * TILE, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    st.unbindTexture();
+  }
+
+  async function fetchTile(url, signal) {
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error(`tile ${url}: HTTP ${r.status}`);
+    const blob = await r.blob();
+    return createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  }
+
+  async function load(entry, i, res) {
+    const { controller, texture } = entry;
+    const n = GRID[res];
+    const dir = `${baseUrl}${sweeps[i].tileDir}/`;
+    const jobs = [];
+    for (let f = 0; f < 6; f++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+      jobs.push(fetchTile(`${dir}${res}_face${f}_${x}_${y}.jpg`, controller.signal).then((bmp) => {
+        if (controller.signal.aborted) { bmp.close(); return; }
+        upload(texture, f, x, y, bmp);
+        bmp.close();
+        tilesFetched++;
+      }));
+    }
+    await Promise.all(jobs);
+    if (controller.signal.aborted) throw abortError();
+    return texture;
+  }
+
+  function release(key, entry) {
+    entry.controller.abort();
+    entry.texture.dispose();
+    lru.delete(key);
+    inflight.delete(key);
+    aborted++;
+  }
+
+  return {
+    /** Resolves with the cube texture. `signal` cancels this caller's interest; the fetch stops when no caller is left. */
+    get(i, res = '1k', { signal } = {}) {
+      if (!GRID[res]) throw new Error(`unknown resolution ${res}`);
+      if (!sweeps[i]) throw new Error(`no sweep ${i}`);
+      if (signal?.aborted) return Promise.reject(abortError());
+      const key = keyOf(i, res);
+
+      let entry = inflight.get(key);
+      if (!entry) {
+        const cached = lru.get(key);
+        if (cached) { hits++; return Promise.resolve(cached); }
+        misses++;
+        // Make room first so the byte total never exceeds the budget; in-flight textures are evicted last (aborted).
+        const need = cubeBytes(res);
+        if (!lru.makeRoom(need, (k) => inflight.has(k))) {
+          for (const [k, e] of inflight) { release(k, e); if (lru.makeRoom(need, (kk) => inflight.has(kk))) break; }
+        }
+        if (!lru.makeRoom(need)) return Promise.reject(new Error(`tile cache budget too small for ${res}`));
+        const texture = allocate(res);
+        entry = { controller: new AbortController(), waiters: 0, texture, promise: null };
+        lru.set(key, texture, need);
+        inflight.set(key, entry);
+        const e = entry;
+        entry.promise = load(e, i, res).then(
+          (t) => { if (inflight.get(key) === e) inflight.delete(key); return t; },
+          (err) => { if (inflight.get(key) === e) { inflight.delete(key); lru.delete(key); e.texture.dispose(); } throw err; },
+        );
+        entry.promise.catch(() => {}); // avoid unhandled rejection when every waiter has aborted
+      }
+
+      entry.waiters++;
+      const e = entry;
+      return new Promise((resolve, reject) => {
+        let done = false;
+        const onAbort = () => {
+          done = true;
+          reject(abortError());
+          if (--e.waiters === 0 && inflight.get(key) === e) release(key, e);
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        e.promise.then(
+          (t) => { if (done) return; done = true; signal?.removeEventListener('abort', onAbort); e.waiters--; resolve(t); },
+          (err) => { if (done) return; done = true; signal?.removeEventListener('abort', onAbort); reject(err); },
+        );
+      });
+    },
+    has: (i, res) => lru.has(keyOf(i, res)) && !inflight.has(keyOf(i, res)),
+    stats() {
+      const s = lru.stats();
+      return { textureBytes: s.bytes, budgetBytes: s.budgetBytes, entries: s.entries, evictions: s.evictions, inflight: inflight.size, hits, misses, aborted, tilesFetched };
+    },
+    dispose() { for (const [k, e] of inflight) release(k, e); for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); } },
+  };
+}

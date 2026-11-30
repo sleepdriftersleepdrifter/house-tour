@@ -12,6 +12,7 @@ import { createGyro } from './input/gyro.js';
 import { createGyroButton } from './ui/gyroButton.js';
 import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
+import { createTileLoader } from './sweeps/tileLoader.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -42,7 +43,9 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-const markReady = installDebug({ renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player }, dbg);
+// Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
+const tilesCtx = { tiles: null };
+const markReady = installDebug({ renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting.
@@ -104,7 +107,18 @@ if (!dbg.freeze) {
   requestAnimationFrame(tick);
 }
 
+async function initTiles() {
+  const { sweeps } = await (await fetch(CONFIG.sweepsUrl)).json();
+  tilesCtx.tiles = createTileLoader({ renderer, sweeps });
+}
+
 async function init() {
+  await initTiles();
+  if (dbg.mode === 'skybox') {
+    // Debug view (P3.2): just the sweep's cube map as the background, no mesh.
+    scene.background = await tilesCtx.tiles.get(dbg.sweep ?? 0, dbg.res ?? '1k');
+    return;
+  }
   await loadHouse();
   if (dbg.freeze) return;
   spawns = await loadSpawns();

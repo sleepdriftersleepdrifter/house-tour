@@ -130,7 +130,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | done |
 | P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | done |
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | done |
-| P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | todo |
+| P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | done |
 | P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | todo |
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | todo |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
