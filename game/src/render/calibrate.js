@@ -17,6 +17,25 @@ function luma(px, w, h, s = 1) {
   return out;
 }
 
+// Coarse colour signature: mean RGB per cell of a gx × gy grid (layout + colour, no fine texture).
+function grid(px, w, h, gx = 16, gy = 12) {
+  const out = new Float64Array(gx * gy * 3), cw = w / gx, ch = h / gy;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = (Math.floor(y / ch) * gx + Math.floor(x / cw)) * 3, i = (y * w + x) * 4;
+    out[c] += px[i]; out[c + 1] += px[i + 1]; out[c + 2] += px[i + 2];
+  }
+  return out;
+}
+/** Pearson correlation of two vectors. */
+export function corr(a, b) {
+  const n = a.length; let ma = 0, mb = 0;
+  for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+  ma /= n; mb /= n;
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; ab += x * y; aa += x * x; bb += y * y; }
+  return ab / Math.sqrt(aa * bb + 1e-9);
+}
+
 export function ssim(a, b, w, h) {
   let sum = 0, n = 0;
   const k = WIN * WIN;
@@ -41,7 +60,7 @@ const toBase64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x800
  * opts = { sweepIndices, yaws, w, h, fov, res, scale (luma box-downsample before SSIM), only (candidate indices) }
  * Returns candidates sorted by mean SSIM, plus base64 RGBA (bottom-up rows) of meshtex and the winner for every view.
  */
-export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240, fov = 75, res = '1k', scale = 1, only = null }) {
+export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240, fov = 75, res = '1k', scale = 1, only = null, pitches = [0], quatMode = null }) {
   const cands = only ? only.map((k) => CANDIDATES[k]) : CANDIDATES;
   const sw = Math.floor(w / scale), sh = Math.floor(h / scale);
   const { renderer, scene, camera, tiles, sweeps, proj, setMeshtex } = ctx;
@@ -61,26 +80,27 @@ export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240
   const views = [];
   for (const si of sweepIndices) {
     const cube = await tiles.get(si, res);
-    for (const yaw of yaws) views.push({ si, yaw, cube });
+    for (const pitch of pitches) for (const yaw of yaws) views.push({ si, yaw, pitch, cube });
   }
   const setView = (v) => {
     camera.position.fromArray(sweeps[v.si].pos);
-    camera.rotation.set(0, (v.yaw * Math.PI) / 180, 0, 'YXZ');
+    camera.rotation.set(((v.pitch ?? 0) * Math.PI) / 180, (v.yaw * Math.PI) / 180, 0, 'YXZ');
     camera.updateMatrixWorld();
-    proj.setSweep(sweeps[v.si], v.cube);
+    proj.setSweep(quatMode === 'identity' ? { ...sweeps[v.si], quat: [0, 0, 0, 1] } : sweeps[v.si], v.cube);
   };
 
-  const sums = new Float64Array(cands.length);
+  const sums = new Float64Array(cands.length), gsums = new Float64Array(cands.length);
   const t0 = performance.now();
   for (const v of views) {
     setView(v);
     setMeshtex(true);
     v.ref = luma(grab(), w, h, scale);
+    v.gref = grid(px, w, h);
     v.refPx = toBase64(px);
     setMeshtex(false);
-    cands.forEach((c, k) => { proj.setConvention(c); sums[k] += ssim(v.ref, luma(grab(), w, h, scale), sw, sh); });
+    cands.forEach((c, k) => { proj.setConvention(c); const g = grab(); sums[k] += ssim(v.ref, luma(g, w, h, scale), sw, sh); gsums[k] += corr(v.gref, grid(g, w, h)); });
   }
-  const scored = cands.map((c, k) => ({ index: only ? only[k] : k, rot: c.rot, cubeRot: c.cubeRot, mirrorX: c.mirrorX, invertQuat: c.invertQuat, ssim: sums[k] / views.length }))
+  const scored = cands.map((c, k) => ({ index: only ? only[k] : k, rot: c.rot, cubeRot: c.cubeRot, mirrorX: c.mirrorX, invertQuat: c.invertQuat, ssim: sums[k] / views.length, grid: gsums[k] / views.length }))
     .sort((a, b) => b.ssim - a.ssim);
 
   // Pixels of the winner for every view (for side-by-side PNGs).
