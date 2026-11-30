@@ -31,35 +31,53 @@
 
 ## 0. Running this plan with agents (for the human)
 
-### 0.1 Session loop
+### 0.1 Session loop: one task → one branch → one PR
 
-**One task per session.** A fresh session costs far less than one long session that keeps
-re-reading its growing history, and every task is designed to fit in one sitting.
+**One task per session, one PR per task, squash-merged automatically when CI passes.** `main` is
+always the latest working version and holds the current status board. Each session starts fresh
+from it, so no long-lived branch is needed. A fresh session also costs far less than one long
+session that keeps re-reading its growing history.
 
 ```mermaid
 flowchart LR
-  H[You: start a new session<br/>model from the status board] -->|prompt below| A[Agent reads CLAUDE.md<br/>+ only its task card]
-  A --> W[Implements, runs checks,<br/>looks at screenshots]
-  W -->|green| C[Commits, marks done, pushes<br/>to the integration branch]
-  W -->|stuck| B["Marks blocked (reason), pushes"]
-  C --> H
-  B -->|retry once with the next model up| H
+  H[You: start a new session<br/>model from the status board] -->|prompt below| A[Agent: checks open PRs,<br/>reads CLAUDE.md + one task card]
+  A --> W[Works on the session branch<br/>from main; runs checks]
+  W -->|green| P[Opens PR: code + status 'done'<br/>enables auto-merge]
+  W -->|stuck| B[Opens PR: status 'blocked' + reason<br/>enables auto-merge]
+  P --> CI{GitHub CI}
+  B --> CI
+  CI -->|pass| M[Squash-merged into main<br/>branch auto-deleted]
+  CI -->|fail| F[PR stays open<br/>next session fixes it first]
+  M --> H
+  F --> H
 ```
 
 **Prompt for every session** (copy and paste):
 
-> Follow CLAUDE.md. Work on and push to branch `3d-game`. Do exactly one task: the next one on the status board.
+> Follow CLAUDE.md. Do the next task on the status board, then open a PR to `main` and enable auto-merge.
 
-All sessions share **one integration branch, `3d-game`**. That's how each new session sees the status
-board and code left by the previous one. The repo deletes branches automatically when their PR merges,
-so `3d-game` disappears after every merge to `main`. That's fine: the next session recreates it from
-`main` (CLAUDE.md step 1), and `main` then holds everything that was merged.
+Cloud sessions get their own branch automatically. That branch is the task branch, so there's nothing
+to name or clean up: the repo deletes it when the PR merges.
 
-**Your only manual steps:**
+**Sequential by default.** The status board on `main` only changes when a PR merges, so start the next
+session after the previous PR has merged (usually a few minutes after the session ends). To run two
+sessions in parallel, give each one an explicit task from different tracks, e.g. "Do P2.4" and "Do P3.1".
+
+**Your manual steps:**
 1. Start sessions and pick the model shown in the task's **Model** column.
-2. On `blocked`, start one retry on the next model up (S → S+ → O). If Opus is blocked too, read the reason. It usually needs a decision from you.
-3. At each milestone (M1, M2, M3), or whenever you want it live, open a PR from `3d-game` into `main` and merge it. GitHub Pages serves `main`, and agents never push to `main`. Don't start a session while a merge is in progress.
+2. If a task merges as `blocked`, start one retry on the next model up (S → S+ → O). If Opus is blocked too, read the reason. It usually needs a decision from you.
+3. **Until P0.3 (CI) has merged**, there's no required check, so you merge the first PRs (P0.1–P0.3) yourself after skimming them.
 4. *(Optional)* the 5-minute phone check in Appendix A.
+
+### 0.1a One-time GitHub setup (about 5 minutes, after P0.3 merges)
+
+- [ ] **Settings → General → Pull Requests:** enable *Allow auto-merge*; allow **only** *Allow squash merging*; keep *Automatically delete head branches* on.
+- [ ] **Settings → Rules → Rulesets → New branch ruleset**, targeting `main`:
+  - *Require a pull request before merging*, **required approvals: 0** (any approval requirement makes auto-merge wait for you).
+  - *Require status checks to pass*: add the `ci` check; tick *Require branches to be up to date*.
+  - *Block force pushes*.
+- [ ] **Settings → Pages:** keep it deploying from `main` / root. Nothing changes on the live site until P5.3 creates `/play/`. After that, every green merge deploys.
+- [ ] If an agent reports it can't push `.github/workflows/ci.yml` or can't enable auto-merge, the Claude GitHub App lacks that permission. Commit the workflow file yourself, or press *Enable auto-merge* on the PR page.
 
 ### 0.2 Which model to use
 
@@ -69,7 +87,7 @@ broken task. The worst case is a wasted session, followed by a retry one tier up
 
 | Tier | Use for | Tasks |
 |------|---------|-------|
-| **S: Sonnet 5.5, medium effort** (default) | Well-specified glue, UI, tests, build config | P0.1, P1.2, P1.3, P2.1, P2.3, P2.4, P3.1, P4.2, P5.1, P5.2, P5.3 |
+| **S: Sonnet 5.5, medium effort** (default) | Well-specified glue, UI, tests, build config | P0.1, P0.3, P1.2, P1.3, P2.1, P2.3, P2.4, P3.1, P4.2, P5.1, P5.2, P5.3 |
 | **S+: Sonnet 5.5, high effort** | Fiddly but well-understood: binary decoding, collision, quaternion maths, GL texture uploads, service workers | P0.2, P1.1, P2.2, P2.5, P3.2, P4.5, P5.5 |
 | **O: Opus 5.5, medium effort** | Open-ended graphics debugging where the cause of a bad image has to be reasoned out | P3.3, P4.1, P4.3, P4.4, P5.4 |
 
@@ -92,8 +110,8 @@ The rules agents follow are in `CLAUDE.md` → *Token economy*. The main ones:
 
 ## 1. Status board
 
-Agents update this table in the same commit that finishes a task.
-Status values: `todo` · `in progress` · `done` · `blocked (reason)`. **Next task** = the first `todo`
+Agents update their row **inside the task's PR**, so it lands on `main` when the PR merges.
+Status values: `todo` · `done` · `blocked (reason)`. **Next task** = the first `todo`
 row whose **Depends on** tasks are all `done`. Optional rows are skipped unless a human asks for them.
 **Model** is the suggested session model and effort (§0.2): **S** = Sonnet 5.5 medium,
 **S+** = Sonnet 5.5 high, **O** = Opus 5.5 medium.
@@ -102,7 +120,8 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 |----|------|------------|-------|--------|
 | P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | todo |
 | P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | P0.1 | S+ | todo |
-| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.2 | S+ | todo |
+| P0.3 | CI: GitHub Actions workflow (`ci` check) | P0.2 | S | todo |
+| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.3 | S+ | todo |
 | P1.2 | Mesh sanity tests against sweep data | P1.1 | S | todo |
 | P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | todo |
 | P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | todo |
@@ -127,7 +146,8 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 ```mermaid
 flowchart LR
   P01[P0.1 Scaffold] --> P02[P0.2 Harness]
-  P02 --> P11[P1.1 DAM → glTF]
+  P02 --> P03[P0.3 CI]
+  P03 --> P11[P1.1 DAM → glTF]
   P11 --> P12[P1.2 Mesh tests]
   P11 --> P13[P1.3 Viewer]
   P13 --> P21[P2.1 FPS controls]
@@ -461,6 +481,7 @@ release. It only shows on touch devices (`(pointer: coarse)` or the first `touch
 ```
 house-tour/
 ├── CLAUDE.md                     ← agent operating rules (read first)
+├── .github/workflows/ci.yml      ← the `ci` check required on main (P0.3)
 ├── docs/3d-game/PLAN.md          ← this file
 ├── index.html                    ← existing redirect (unchanged)
 ├── my.matterport.com/ …          ← existing archive (READ-ONLY)
@@ -564,6 +585,20 @@ screenshot assertion in the harness (section 7).
      - Emulated "mobile" Chromium still has desktop GPU features. Fallback paths get debug params that force them (`?depthFormat=rgba8`, `?quality=low`) so e2e tests can cover them.
   6. Save every screenshot to `game/test-results/<project>/` (gitignored) so an agent can open them with its image reader.
 - **Done when:** `npm run test:e2e` passes the smoke test on both projects and writes `desktop/smoke.png` and `mobile/smoke.png`.
+
+#### P0.3 CI workflow
+- **Goal:** GitHub re-runs the checks on every PR, so nothing reaches `main` on an agent's word alone.
+- **Outputs:** `.github/workflows/ci.yml` with a single job named **`ci`** (the ruleset requires this exact name).
+- **Steps:**
+  1. Triggers: `pull_request` targeting `main`, plus `workflow_dispatch`. Set `concurrency: ci-${{ github.ref }}` with `cancel-in-progress: true`.
+  2. Checkout: `actions/checkout` with `sparse-checkout` covering only what the tests read (`game/`, `tools/`, `docs/`, `my.matterport.com/api/`, the `.dam` and `texture_jpg_*` folders, and the tile folders listed in a committed `tools/ci-sweeps.txt`: the 5 calibration sweeps plus the sweeps the e2e tests visit). Don't check out the whole 0.8 GB archive.
+  3. `actions/setup-node` (Node 22, npm cache), then `npm ci` in `game/` and `tools/`.
+  4. Unlike the cloud sessions, CI **must** install the browser: `npx playwright install --with-deps chromium`, at the pinned 1.63.0.
+  5. Run `cd tools && npm test`, then `cd game && npm run check:ci`, a new script: unit tests + e2e on both projects, with `--grep-invert @slow`. Tag tests that take > 30 s with `@slow`. Agents still run them locally.
+  6. On failure, upload `game/test-results/` as an artifact (7-day retention) so the next session can look at the screenshots.
+  7. Add a CI badge to the README.
+- **Done when:** a PR containing this workflow shows a green `ci` check in under 10 minutes. A deliberately failing test pushed in a throwaway commit turns it red; revert that commit before finishing. The PR description lists the settings from §0.1a for the human.
+- **Note:** if the push of `.github/workflows/` is refused for lack of permission, still open the PR without it, put the file content in the PR description, and set the status to `blocked (needs human to commit workflow file)`.
 
 ---
 
@@ -723,7 +758,7 @@ screenshot assertion in the harness (section 7).
 |----|------|-----------|
 | P5.1 | HUD: top-down minimap (floor-sliced mesh outline + sweep dots + player arrow), current floor, help text that depends on the device: desktop "click to play / WASD / Shift / R / Esc", touch "joystick to walk / turn phone or drag to look". On phones, the minimap collapses to a small button so it doesn't cover the view, and nothing overlaps the joystick | e2e on both projects: the HUD shows up in screenshots; the minimap arrow moves with the player; `@mobile`: no HUD element's bounding box intersects the joystick's |
 | P5.2 | Settings panel (look sensitivity for mouse / touch, FOV 60–100, eye height 1.32/1.6, gyro on/off + smoothing, quality Low/Med/High → budget + N) saved in `localStorage` (try/catch). **Automatic preset:** touch device or `deviceMemory ≤ 4` → Low. iPad / no dedicated GPU (`WEBGL_debug_renderer_info` hint) → Medium. Otherwise High. A `?quality=` param overrides it | unit: settings round-trip and preset detection for a table of fake user agents / GPU strings; e2e: changing FOV changes the projection matrix; `@mobile` starts on Low |
-| P5.3 | `npm run build` → `/play/` (commit the build output; Pages has no build step). Add a "▶ Walk around in 3D" link to the README. Leave the root `index.html` redirect alone, since it redirects instantly and a link there would never be seen. Going live is a **human** step: merge the integration branch into `main` (§0.1). Pages serves the repo root over HTTPS, which the gyro and service worker require | `play/index.html` loads from a static server rooted at the repo (`npx http-server .`) with no 404s in the console, on both projects; the `play/` folder is < 20 MB |
+| P5.3 | `npm run build` → `/play/` (commit the build output; Pages has no build step). Add a "▶ Walk around in 3D" link to the README. Leave the root `index.html` redirect alone, since it redirects instantly and a link there would never be seen. Going live happens when this PR auto-merges into `main` (§0.1). Pages serves the repo root over HTTPS, which the gyro and service worker require | `play/index.html` loads from a static server rooted at the repo (`npx http-server .`) with no 404s in the console, on both projects; the `play/` folder is < 20 MB |
 | P5.5 | **Installable web app** (card below) | see card |
 | P5.4 | *(optional)* `tools/bake-atlas.mjs`: render the projection into a new 8k texture atlas over the mesh UVs, offline, using headless Chromium. Provide a `?quality=baked` mode for weak GPUs and older phones | SSIM of baked vs live projection at 10 sweeps ≥ 0.8 |
 
@@ -765,7 +800,7 @@ flowchart LR
   G -->|window.__game.stats| T
   G -->|PNG frames| T
   T -->|SSIM / luma / non-black metrics| R{thresholds}
-  R -- pass --> OK[commit + update status board]
+  R -- pass --> OK[open PR → CI → auto-merge]
   R -- fail --> I[agent opens PNGs in test-results/<br/>and iterates]
 ```
 
@@ -812,7 +847,8 @@ committing, `npm run check` runs everything. Both use `--reporter=line`. Pipe lo
 | Projection smears far from sweeps | Visible stretching in big rooms | Raise weight falloff; lower eye height towards 1.32 m; P5.4 baked mode |
 | Repo size | Generated data > 20 MB | Never copy archive images; reference them by URL. KTX2 only if it replaces something |
 | GitHub Pages site limit (1 GB published) | The archive is already ~0.8 GB | The game adds < 20 MB (checked in P5.3). Never duplicate the tiles |
-| Parallel sessions on one branch collide | Push rejected, conflicts on the status board | One session at a time (§0.1). If a push is rejected, `git pull --rebase`, re-run the checks, push again |
+| Two sessions pick the same task, or PRs conflict on the status board | Duplicate PRs; "branch out of date" | Sequential by default; explicit task IDs for parallel runs (§0.1). On conflict: merge `origin/main` into the task branch, re-run checks, push |
+| A PR's CI fails after the session ended | Open PR that isn't merging | The next session fixes open PRs before starting new work (CLAUDE.md step 1) |
 | A cheaper model ships subtly wrong work | Later tasks fail on earlier output | Acceptance checks are the guard. The later task marks itself `blocked` naming the earlier task, and that task is redone one model tier up |
 
 ---
