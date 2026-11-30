@@ -29,5 +29,8 @@ export const CONFIG = {
   tiles: { baseUrl: '../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 225 },
   // Projection-convention search (P3.3): render size, yaws per sweep, vertical FOV, tile resolution.
   calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '2k' },
+  // Projection material (P4.1): sweeps projected at once (N) per quality preset. Texture units used = N panos + N depth
+  // cubes (P4.3) + 1 mesh texture, so N <= 4 keeps it <= 9 of the 16 WebGL2 guarantees. P5.2 owns the preset table.
+  projection: { slots: { low: 2, medium: 3, high: 4 } },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };

@@ -132,7 +132,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | done |
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | done |
 | P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | done |
-| P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | todo |
+| P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | done |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | todo |
@@ -750,6 +750,15 @@ screenshot assertion in the harness (section 7).
 - **Goal:** turn the P3.3 prototype into the production `ShaderMaterial`. Bake the calibration in as constants, arrange the uniforms as arrays sized by the preset's N (ready for P4.2–P4.4), and move the GLSL to `render/shaders/`. Port the idea of Matterport's shader (`showcase.js` ~125946/125948), not its code.
 - **Uniforms:** `panoMap[N]`, `panoPos[N]`, `panoMat[N]` (world → sweep-local, including calibration), `meshMap`. Texture units: N panos + N depth cubes + 1 ≤ 9, well inside the 16 that WebGL2 guarantees on every device.
 - **Done when:** from each of the 5 calibration sweeps, `mode=projection` vs `mode=skybox` (the raw panorama at the same pose) has SSIM ≥ 0.85. This proves the projection is exact at the sweep centre.
+- **Result (P4.1):** SSIM min 0.9967, mean 0.9993 (5 sweeps × yaws 0/180, 640×480, 1k). GLSL in
+  `render/shaders/projection.{vert,frag}.glsl`; `PANO_SLOTS` is replaced by N in JS (three only unrolls literal loop
+  bounds, and GLSL ES 3.00 indexes sampler arrays only with constants). N = `CONFIG.projection.slots[preset]`
+  (low 2 / medium 3 / high 4). Extra uniform `panoWeight[N]` (0 = slot off; no active slot → `meshMap`). One
+  `ShaderMaterial` per mesh texture (`proj.materialFor(meshtexMat)`), all sharing the pano uniform objects and one
+  program. The calibration is baked as `CALIBRATION` (a unit test pins it to `calibration.json`); `setConvention`
+  still overrides it for the P3.3 search. `mode=skybox` now turns three's background by the sweep pose
+  (`scene.backgroundRotation` = (C·R(q⁻¹))ᵀ, since three already mirrors X for a CubeTexture).
+  Debug hook for later tasks: `__game.projection.showSweep(i, {yaw, pitch})`.
 
 #### P4.2 Sweep selection
 - **Goal:** each frame, choose up to **N** active sweeps for the player's position. N comes from the quality preset (4 / 3 / 2, §4.5). Running the selector at 10 Hz instead of every frame is fine.
