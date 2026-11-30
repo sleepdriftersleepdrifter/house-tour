@@ -5,6 +5,7 @@ import { createMixer } from './input/mixer.js';
 import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
 import { buildCollisionGeometry, createBVH } from './player/collision.js';
+import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -54,19 +55,36 @@ async function loadHouse() {
   render();
 }
 
+let spawns = null;
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement);
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
   let last = performance.now();
   const tick = (now) => {
-    if (player.update((now - last) / 1000)) render();
+    let moved = false;
+    if (spawns) {
+      const cam = camera.position;
+      if (mixer.consumeRespawn() || hasFallen(spawns, cam.y)) {
+        player.setPose(sweepPose(nearestSweep(spawns, cam.toArray())));
+        moved = true;
+      }
+    }
+    if (player.update((now - last) / 1000) || moved) render();
     last = now;
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 
-loadHouse().then(() => {
+async function init() {
+  await loadHouse();
+  if (dbg.freeze) return;
+  spawns = await loadSpawns();
+  // Spawn at sweep 0 unless the URL placed the camera explicitly.
+  if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
+}
+
+init().then(() => {
   render();
   markReady();
 });

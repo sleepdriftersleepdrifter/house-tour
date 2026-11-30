@@ -8,7 +8,10 @@ export function attachKeyboardMouse(mixer, canvas, { isDesktop = matchMedia('(po
     mixer.move.set(k('KeyD') - k('KeyA'), k('KeyW') - k('KeyS'));
     mixer.run = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0;
   };
-  const onDown = (e) => { keys.add(e.code); sync(); };
+  const onDown = (e) => {
+    keys.add(e.code); sync();
+    if (e.code === 'KeyR' && !e.repeat) mixer.requestRespawn();
+  };
   const onUp = (e) => { keys.delete(e.code); sync(); };
   const onBlur = () => { keys.clear(); sync(); };
   const onMove = (e) => {
