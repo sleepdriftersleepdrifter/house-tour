@@ -53,7 +53,8 @@ export const CANDIDATES = (() => {
   return out;
 })();
 
-// Until a calibration passes (P3.3 is blocked), the runtime uses Matterport's convention as read from showcase.js.
+// Fallback only: the runtime uses calibration.json's searched winner whenever its calibration passed (P3.3).
+// (The winner, #20, is this convention plus a 90° turn about Y: Matterport's internal frame differs from ours.)
 export const DEFAULT_CONVENTION = CANDIDATES[0];
 
 export function createProjectionMaterial() {

@@ -14,6 +14,7 @@ import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, DEFAULT_CONVENTION } from './render/projectionMaterial.js';
+import { loadAtlas } from './render/meshAtlas.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -58,10 +59,18 @@ async function loadHouse() {
     if (!o.isMesh) return;
     meshes.push(o);
     const src = o.material;
-    if (!mats.has(src)) mats.set(src, new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide }));
+    if (!mats.has(src)) {
+      const m = new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide });
+      m.userData.atlas = src.userData.atlas;
+      mats.set(src, m);
+    }
     o.material = mats.get(src);
     o.userData.meshtex = o.material;
   });
+  // Full-resolution texture atlases (P1.1): 1k on phones / quality=low, 2k otherwise.
+  const level = dbg.quality === 'low' || matchMedia('(pointer: coarse)').matches ? CONFIG.meshTexture.mobile : CONFIG.meshTexture.desktop;
+  const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
+  await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
   scene.add(gltf.scene);
   if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
   // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees

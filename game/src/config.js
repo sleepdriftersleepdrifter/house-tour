@@ -1,6 +1,9 @@
 // All tunables live here.
 export const CONFIG = {
   debug: { defaultWidth: 0, defaultHeight: 0 },
+  // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: 2k = 13 × 16 MB on the GPU,
+  // 1k = 13 × 4 MB (phones / quality=low, within the Low preset's texture budget).
+  meshTexture: { desktop: '2k', mobile: '1k' },
   viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: {
     mouseSensitivity: 0.0022, // rad per pixel
@@ -24,6 +27,6 @@ export const CONFIG = {
   calibrationUrl: './data/calibration.json', // tile order, face map and projection convention (P3.3)
   tiles: { baseUrl: '../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 225 },
   // Projection-convention search (P3.3): render size, yaws per sweep, vertical FOV, tile resolution.
-  calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '1k' },
+  calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '2k' },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };

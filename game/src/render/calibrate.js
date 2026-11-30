@@ -57,10 +57,11 @@ const toBase64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x800
 
 /**
  * ctx = { renderer, scene, camera, tiles, sweeps, proj (createProjectionMaterial()), setMeshtex(bool) }
- * opts = { sweepIndices, yaws, w, h, fov, res, scale (luma box-downsample before SSIM), only (candidate indices) }
+ * opts = { sweepIndices, yaws, pitches, w, h, fov, res, scale (luma box-downsample before SSIM), only (candidate indices) }
+ * Each candidate also gets `grid`: mean correlation of a coarse RGB grid (diagnostic; ranking is by SSIM).
  * Returns candidates sorted by mean SSIM, plus base64 RGBA (bottom-up rows) of meshtex and the winner for every view.
  */
-export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240, fov = 75, res = '1k', scale = 1, only = null, pitches = [0], quatMode = null }) {
+export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240, fov = 75, res = '1k', scale = 1, only = null, pitches = [0] }) {
   const cands = only ? only.map((k) => CANDIDATES[k]) : CANDIDATES;
   const sw = Math.floor(w / scale), sh = Math.floor(h / scale);
   const { renderer, scene, camera, tiles, sweeps, proj, setMeshtex } = ctx;
@@ -77,22 +78,22 @@ export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240
     renderer.setRenderTarget(null);
     return px;
   };
+  // Views are grouped by sweep and the cube map is fetched per view (an LRU hit within a sweep), so only one sweep's
+  // cube needs to fit the tile budget at a time (2k = 100 MB).
   const views = [];
-  for (const si of sweepIndices) {
-    const cube = await tiles.get(si, res);
-    for (const pitch of pitches) for (const yaw of yaws) views.push({ si, yaw, pitch, cube });
-  }
-  const setView = (v) => {
+  for (const si of sweepIndices) for (const pitch of pitches) for (const yaw of yaws) views.push({ si, yaw, pitch });
+  const setView = async (v) => {
+    const cube = await tiles.get(v.si, res);
     camera.position.fromArray(sweeps[v.si].pos);
     camera.rotation.set(((v.pitch ?? 0) * Math.PI) / 180, (v.yaw * Math.PI) / 180, 0, 'YXZ');
     camera.updateMatrixWorld();
-    proj.setSweep(quatMode === 'identity' ? { ...sweeps[v.si], quat: [0, 0, 0, 1] } : sweeps[v.si], v.cube);
+    proj.setSweep(sweeps[v.si], cube);
   };
 
   const sums = new Float64Array(cands.length), gsums = new Float64Array(cands.length);
   const t0 = performance.now();
   for (const v of views) {
-    setView(v);
+    await setView(v);
     setMeshtex(true);
     v.ref = luma(grab(), w, h, scale);
     v.gref = grid(px, w, h);
@@ -105,7 +106,11 @@ export async function runCalibration(ctx, { sweepIndices, yaws, w = 320, h = 240
 
   // Pixels of the winner for every view (for side-by-side PNGs).
   proj.setConvention(scored[0]);
-  const out = views.map((v) => { setView(v); return { sweep: v.si, yaw: v.yaw, meshtex: v.refPx, projection: toBase64(grab()), ssim: ssim(v.ref, luma(px, w, h, scale), sw, sh) }; });
+  const out = [];
+  for (const v of views) {
+    await setView(v);
+    out.push({ sweep: v.si, yaw: v.yaw, pitch: v.pitch, meshtex: v.refPx, projection: toBase64(grab()), ssim: ssim(v.ref, luma(px, w, h, scale), sw, sh) });
+  }
 
   camera.aspect = saved.aspect; camera.fov = saved.fov; camera.updateProjectionMatrix();
   camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat);

@@ -39,10 +39,9 @@ test('P3.3 @desktop mode=projection renders sweep 0 through the projection mater
   expect(programs[1]).toBe(programs[0]);
 });
 
-// The full search (96 candidates × 5 sweeps × 4 yaws, ~70 s in SwiftShader). It must reproduce the scores recorded in
-// calibration.json; P33_WRITE=1 records them. The PLAN acceptance (winner >= ssimMin and >= ssimGapMin above the
-// runner-up) is evaluated and reported in `projection.passed`; while it fails, P3.3 stays blocked and the runtime
-// uses Matterport's convention from showcase.js (candidate 0).
+// The full search (96 candidates × 5 sweeps × 4 yaws, ~80 s in SwiftShader, so @slow). It must reproduce the scores
+// recorded in calibration.json (P33_WRITE=1 records them) and meet the PLAN acceptance: winner >= ssimMin and
+// >= ssimGapMin above the runner-up.
 test('P3.3 @desktop @slow projection convention search (SSIM vs meshtex)', async ({ page }) => {
   const cal = JSON.parse(fs.readFileSync(calFile, 'utf8'));
   const { w, h, yaws, fov, res } = CONFIG.calibration;
@@ -79,4 +78,6 @@ test('P3.3 @desktop @slow projection convention search (SSIM vs meshtex)', async
     expect(Math.abs(projection.winner.ssim - cal.projection.winner.ssim)).toBeLessThan(0.005);
     expect(Math.abs(projection.runnerUp.ssim - cal.projection.runnerUp.ssim)).toBeLessThan(0.005);
   }
+  expect(win.ssim).toBeGreaterThanOrEqual(T.ssimMin);
+  expect(win.ssim - runner.ssim).toBeGreaterThanOrEqual(T.ssimGapMin);
 });

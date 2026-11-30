@@ -131,7 +131,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | done |
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | done |
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | done |
-| P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | blocked (tile order passes: seam ratio 0.156 ≤ 0.5. Projection SSIM vs meshtex fails: winner #13 0.226, runner-up 0.223, gap 0.003 (need ≥ 0.5 and ≥ 0.15). Matterport's own convention from showcase.js (#0: inverse quat, x mirrored) ranks 69/96 at 0.163. Luma downsampling ×2/×4 gave no clearer signal. Cause: P1.3's baked mesh texture seen from a sweep centre is too coarse to resemble the photos (every candidate is 0.07–0.23). Needs a different reference or criterion. Partial work merged: calibration.json tileOrder/faceMap, loader uses them, projectionMaterial v0, mode=projection, @slow search test) |
+| P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | done |
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | todo |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |
@@ -727,6 +727,15 @@ screenshot assertion in the harness (section 7).
   4. **Scoring:** use one page session; don't reload per candidate. For 5 well-spread sweeps × 4 yaws, render meshtex once and each candidate's projection into a 320×240 render target. Read the pixels back with `readRenderTargetPixels` and score by mean SSIM, computed in the page or in Node from the returned arrays.
   5. Write the winner to `calibration.json` with its score and the runner-up's score.
 - **Done when:** the tile-order criterion above passes; the winner's mean SSIM is ≥ 0.15 above the runner-up's and ≥ 0.5 absolute; side-by-side PNGs of winner vs meshtex are saved in `test-results/calibration/`. If the gap is smaller, record the result as **blocked** with the scores. Don't guess.
+- **Result (P3.3):** tile file (x, y) = (column, row), no flips (seam ratio 0.156). Projection winner #20 = X mirrored,
+  inverse sweep quaternion, then a 90° turn about Y (`cubeRot` in `calibration.json`): SSIM 0.500 vs runner-up 0.183
+  (gap 0.317) with 2k panoramas (1k gave 0.491). Matterport's literal shader convention (#0) ranks 79/96, so its
+  internal world frame is a 90° yaw away from ours. The absolute margin is thin; the gap is the robust signal.
+  The first attempt was blocked by a **P1.1 bug fixed in the same PR**: each material image in `_texture_jpg_high/`
+  is only tile 0 of a 512 px tile pyramid (`''`, `.1`–`.3` = 1024 px 2×2; `.4`–`.19` = 2048 px 4×4, column-major), and
+  DAM UVs need V flipped for glTF. house.gltf now points at the whole 512 px atlas in `_texture_jpg_low/<name>.1.jpg`
+  and lists the tiles in material `extras.atlas`; `render/meshAtlas.js` assembles 2k (desktop) / 1k (phones) at runtime.
+  Before the fix every candidate scored 0.07–0.23.
 
 ---
 

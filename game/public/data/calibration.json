@@ -24,39 +24,39 @@
     "ratio": 0.156
   },
   "projection": {
-    "passed": false,
+    "passed": true,
     "winner": {
-      "index": 13,
-      "rot": 13,
+      "index": 20,
+      "rot": 20,
       "mirrorX": true,
       "invertQuat": true,
-      "ssim": 0.226,
+      "ssim": 0.5,
       "cubeRot": [
         0,
-        -1,
-        0,
-        0,
         0,
         -1,
+        0,
+        1,
+        0,
         1,
         0,
         0
       ]
     },
     "runnerUp": {
-      "index": 52,
-      "rot": 4,
+      "index": 60,
+      "rot": 12,
       "mirrorX": false,
       "invertQuat": true,
-      "ssim": 0.223
+      "ssim": 0.183
     },
     "matterport": {
       "index": 0,
       "rot": 0,
       "mirrorX": true,
       "invertQuat": true,
-      "ssim": 0.163,
-      "rank": 69
+      "ssim": 0.128,
+      "rank": 79
     }
   }
 }
