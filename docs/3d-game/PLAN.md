@@ -127,7 +127,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | done |
 | P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | done |
 | P2.3 | Spawn point, respawn, floor-fall guard | P2.2 | S | done |
-| P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | todo |
+| P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | done |
 | P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | todo |
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | todo |
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | todo |
