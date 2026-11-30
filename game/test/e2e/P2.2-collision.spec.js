@@ -1,0 +1,43 @@
+// P2.2: in the running game the player lands on the floor and cannot walk through a wall.
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mpToThreePos } from '../../../tools/lib/coords.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const raw = JSON.parse(fs.readFileSync(path.join(root, 'my.matterport.com/api/v2/models/BGMifUnvLxQ/sweeps'), 'utf8'));
+const s99 = raw.find((s) => s.index === 99);
+const eye = mpToThreePos([s99.position.x, s99.position.y, s99.position.z]);
+const floor = mpToThreePos([s99.floor_position.x, s99.floor_position.y, s99.floor_position.z]);
+// Sweep 99 faces a flat wall 2.17 m away along +Z (z = 1.748); forward is +Z at yaw 180.
+const WALL_Z = 1.748;
+const WALL_YAW = 180;
+test.describe.configure({ timeout: 120000 });
+
+test('P2.2 @desktop player settles on the floor and a wall stops it', async ({ page }, info) => {
+  await page.goto('/');
+  await page.evaluate(() => window.__game.ready);
+  const player = () => page.evaluate(() => window.__game.getPlayer());
+  // Drop in 0.5 m above the floor: gravity must land the feet on it (camera = feet + 1.32).
+  await page.evaluate(([p, yaw]) => window.__game.setCamera({ pos: p, yaw }), [[eye[0], floor[1] + 0.5 + 1.32, eye[2]], WALL_YAW]);
+  await expect.poll(async () => (await player()).onGround, { timeout: 20000 }).toBe(true);
+  const landed = await player();
+  console.log(`P2.2 e2e landed: camera y ${landed.pos[1].toFixed(3)}, floor ${floor[1].toFixed(3)}`);
+  expect(Math.abs(landed.pos[1] - 1.32 - floor[1])).toBeLessThan(0.1);
+  expect(landed.floorIndex).toBe(0);
+
+  await page.keyboard.down('KeyW');
+  await expect.poll(async () => {
+    const p = await player();
+    return WALL_Z - p.pos[2];
+  }, { timeout: 60000, intervals: [250] }).toBeLessThan(0.5);
+  await page.waitForTimeout(2000); // keep pushing into the wall
+  await page.keyboard.up('KeyW');
+  await page.screenshot({ path: `test-results/${info.project.name}/p2.2-at-wall.png` });
+  const end = await player();
+  const gap = WALL_Z - end.pos[2];
+  console.log(`P2.2 e2e wall gap after pushing: ${gap.toFixed(3)} m`);
+  expect(gap).toBeLessThanOrEqual(0.3);
+  expect(gap).toBeGreaterThanOrEqual(0.2);
+});

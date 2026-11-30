@@ -125,7 +125,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P1.2 | Mesh sanity tests against sweep data | P1.1 | S | done |
 | P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | done |
 | P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | done |
-| P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | todo |
+| P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | done |
 | P2.3 | Spawn point, respawn, floor-fall guard | P2.2 | S | todo |
 | P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | todo |
 | P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | todo |
@@ -652,6 +652,8 @@ screenshot assertion in the harness (section 7).
 - **Steps:** build a `MeshBVH` over the merged geometry. Do a capsule-vs-BVH sweep (follow the three-mesh-bvh "character movement" example): radius 0.25 m, height 1.5 m, step-up 0.30 m, gravity 9.8 m/s², max slope 50°. Run sub-steps if the move per frame exceeds the radius.
 - **Player floor index:** 0 if the feet are below the midpoint between the floor heights (y < 1.46 m in three.js coordinates), otherwise 1. Put this in `config.js` as the floor heights `[0, 2.92]`.
 - **Done when:** unit tests confirm (a) walking into a known wall for 3 s ends no further than 0.3 m from the wall; (b) the player standing at sweep 0's floor point stays put for 5 s; (c) a scripted walk up the staircase changes the player's floor index from 0 to 1. **Find the staircase from the data**: neighbouring sweeps with different `floor_index`. Record the sweep pair used in the test file.
+
+- **Learned (P2.2):** the scanned stairs are a smooth ~40° ramp with local ~70° noses, so a per-triangle slope test blocks them. Ground is judged over the capsule footprint (5 rays), walkable contacts are lifted straight up (no sliding on ramps), and step-up is raise→move→lower-to-contact. Stairs used: sweeps 16→17→18→19 (17 is `floor_index` 0, neighbour 18 is 1). The old `player.startPos` was inside the staircase, so it moved to sweep 2 (real spawn: P2.3).
 
 #### P2.3 Spawn and guards
 - **Steps:** spawn at sweep 0's `floor_position` facing its yaw. If the player falls 3 m below the lowest floor, teleport them to the nearest sweep. `R` key = return to the nearest sweep.

@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { createMixer } from './input/mixer.js';
 import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
+import { buildCollisionGeometry, createBVH } from './player/collision.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -48,6 +49,7 @@ async function loadHouse() {
     o.material = mats.get(src);
   });
   scene.add(gltf.scene);
+  if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
   // Wait for textures to finish uploading before the first frame.
   render();
 }

@@ -19,5 +19,19 @@
       120
     ],
     "nonBlackMin": 0.9
+  },
+  "P2.2": {
+    "wallGapMaxM": 0.3,
+    "wallGapMinM": 0.2,
+    "idleSeconds": 5,
+    "idleDriftM": 0.02,
+    "stairPath": [
+      16,
+      17,
+      18,
+      19
+    ],
+    "stairTopTolM": 0.15,
+    "stairMaxSeconds": 30
   }
 }
