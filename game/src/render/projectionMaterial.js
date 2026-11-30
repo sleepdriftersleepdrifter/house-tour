@@ -1,33 +1,16 @@
-// Single-sweep projection material, v0 (P3.3 prototype; P4.1 hardens this file). No occlusion.
-// Every surface point is coloured by the sweep's cube map in the direction (point - sweep position). The convention that
-// turns that world direction into a cube lookup direction is uniforms only, so switching candidates never recompiles:
-//   d = uCubeRot * rotate(uInvertQuat ? q⁻¹ : q, worldDir);  d.x *= uMirrorX;  colour = cube(d)
+// Projection material (P4.1; v0 was the P3.3 prototype). Every surface point is coloured by a sweep's cube map in the
+// direction (point - sweep position), turned into the sweep's lookup frame by `panoMat` (world -> sweep-local, with the
+// P3.3 calibration baked in). Uniforms are arrays sized by the quality preset's N (slots), ready for sweep selection
+// (P4.2), occlusion (P4.3) and blending (P4.4). Shared pano uniforms + one material per mesh texture (meshMap fallback).
 import * as THREE from 'three';
+import vertexShader from './shaders/projection.vert.glsl?raw';
+import fragmentTemplate from './shaders/projection.frag.glsl?raw';
 
-const vertexShader = /* glsl */ `
-varying vec3 vWorld;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-
-const fragmentShader = /* glsl */ `
-uniform samplerCube uCube;
-uniform vec3 uSweepPos;
-uniform vec4 uSweepQuat;
-uniform float uInvertQuat;
-uniform mat3 uCubeRot;
-uniform float uMirrorX;
-varying vec3 vWorld;
-vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
-void main() {
-  vec4 q = uInvertQuat > 0.5 ? vec4(-uSweepQuat.xyz, uSweepQuat.w) : uSweepQuat;
-  vec3 d = uCubeRot * qrot(q, vWorld - uSweepPos);
-  d.x *= uMirrorX;
-  gl_FragColor = vec4(texture(uCube, d).rgb, 1.0);
-  #include <colorspace_fragment>
-}`;
+/**
+ * The calibrated convention (P3.3 winner #20, tested against calibration.json): d = F_x · C · R(q⁻¹) · (p − sweepPos),
+ * where R(q⁻¹) undoes the sweep rotation, C (`cubeRot`, row-major) is a 90° turn about Y and F_x mirrors X.
+ */
+export const CALIBRATION = Object.freeze({ cubeRot: Object.freeze([0, 0, -1, 0, 1, 0, 1, 0, 0]), mirrorX: true, invertQuat: true });
 
 /** The 24 proper rotations of a cube as row-major 3×3 arrays (signed permutation matrices with det +1), identity first. */
 export const CUBE_ROTATIONS = (() => {
@@ -44,8 +27,8 @@ export const CUBE_ROTATIONS = (() => {
 })();
 
 /**
- * 96 candidates. Matterport's own convention first (index 0): showcase.js ~48277 sets pano0Matrix from the INVERSE sweep
- * quaternion, and ~125946 applies it to (world - pano position) and then does `x *= -1.0`; identity cube rotation.
+ * The 96 conventions the P3.3 search scores. Matterport's literal one first (index 0): showcase.js ~48277 builds
+ * pano0Matrix from the INVERSE sweep quaternion and ~125946 applies it to (world - pano position), then `x *= -1.0`.
  */
 export const CANDIDATES = (() => {
   const out = [];
@@ -53,37 +36,75 @@ export const CANDIDATES = (() => {
   return out;
 })();
 
-// Fallback only: the runtime uses calibration.json's searched winner whenever its calibration passed (P3.3).
-// (The winner, #20, is this convention plus a 90° turn about Y: Matterport's internal frame differs from ours.)
-export const DEFAULT_CONVENTION = CANDIDATES[0];
+const _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = new THREE.Matrix3(), _c = new THREE.Matrix3();
 
-export function createProjectionMaterial() {
-  const material = new THREE.ShaderMaterial({
-    name: 'ProjectionMaterial',
-    vertexShader, fragmentShader,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uCube: { value: null },
-      uSweepPos: { value: new THREE.Vector3() },
-      uSweepQuat: { value: new THREE.Vector4(0, 0, 0, 1) },
-      uInvertQuat: { value: 0 },
-      uCubeRot: { value: new THREE.Matrix3() },
-      uMirrorX: { value: 1 },
-    },
-  });
-  const u = material.uniforms;
-  return {
-    material,
-    /** sweep = sweeps.json entry (Y-up pos + quat), cube = its CubeTexture. */
-    setSweep(sweep, cube) {
-      u.uCube.value = cube;
-      u.uSweepPos.value.fromArray(sweep.pos);
-      u.uSweepQuat.value.fromArray(sweep.quat);
-    },
-    setConvention({ cubeRot, mirrorX, invertQuat }) {
-      u.uCubeRot.value.set(...cubeRot);
-      u.uMirrorX.value = mirrorX ? -1 : 1;
-      u.uInvertQuat.value = invertQuat ? 1 : 0;
-    },
+/** world -> sweep-local lookup matrix for a sweep quaternion [x, y, z, w] (Y-up) under a convention. */
+export function panoMatrix(quat, { cubeRot, mirrorX, invertQuat } = CALIBRATION, target = new THREE.Matrix3()) {
+  _q.fromArray(quat);
+  if (invertQuat) _q.invert();
+  _r.setFromMatrix4(_m4.makeRotationFromQuaternion(_q));
+  _c.set(...cubeRot);
+  target.multiplyMatrices(_c, _r);
+  if (mirrorX) { const e = target.elements; e[0] = -e[0]; e[3] = -e[3]; e[6] = -e[6]; } // row 0 (column-major storage)
+  return target;
+}
+
+/** Fragment shader for N slots. */
+export const fragmentShaderFor = (slots) => fragmentTemplate.replaceAll('PANO_SLOTS', String(slots));
+
+/**
+ * @param slots  N, the number of sweeps the preset projects at once (CONFIG.projection.slots[preset]).
+ * `materialFor(meshtexMaterial)` gives the projection material for one mesh texture; all of them share the pano uniforms,
+ * so `setSlot`/`setSweep`/`setConvention` change every material at once without recompiling (one shared program).
+ */
+export function createProjectionMaterial({ slots = 1 } = {}) {
+  const shared = {
+    panoMap: { value: new Array(slots).fill(null) },
+    panoPos: { value: Array.from({ length: slots }, () => new THREE.Vector3()) },
+    panoMat: { value: Array.from({ length: slots }, () => new THREE.Matrix3()) },
+    panoWeight: { value: new Float32Array(slots) },
   };
+  const fragmentShader = fragmentShaderFor(slots);
+  const quats = new Array(slots).fill(null);
+  let convention = CALIBRATION;
+  const materials = new Map();
+
+  const materialFor = (meshtex) => {
+    if (!materials.has(meshtex)) {
+      materials.set(meshtex, new THREE.ShaderMaterial({
+        name: 'ProjectionMaterial', vertexShader, fragmentShader, side: THREE.DoubleSide,
+        uniforms: { ...shared, meshMap: { value: meshtex?.map ?? null } },
+      }));
+    }
+    return materials.get(meshtex);
+  };
+
+  const api = {
+    slots,
+    materialFor,
+    /** A standalone material (no mesh texture), e.g. for tests. */
+    get material() { return materialFor(null); },
+    /** Puts `sweep` (sweeps.json entry: Y-up pos + quat) with its CubeTexture into slot k. weight 0 disables the slot. */
+    setSlot(k, sweep, cube, weight = 1) {
+      shared.panoMap.value[k] = cube;
+      shared.panoPos.value[k].fromArray(sweep.pos);
+      quats[k] = sweep.quat;
+      panoMatrix(sweep.quat, convention, shared.panoMat.value[k]);
+      shared.panoWeight.value[k] = cube ? weight : 0;
+    },
+    clearSlot(k) { shared.panoMap.value[k] = null; quats[k] = null; shared.panoWeight.value[k] = 0; },
+    /** Single-sweep projection: slot 0 only. */
+    setSweep(sweep, cube) {
+      for (let k = 1; k < slots; k++) api.clearSlot(k);
+      api.setSlot(0, sweep, cube, 1);
+    },
+    /** Overrides the baked calibration (P3.3 search only). Uniforms only: never recompiles. */
+    setConvention(c) {
+      convention = c;
+      quats.forEach((q, k) => { if (q) panoMatrix(q, convention, shared.panoMat.value[k]); });
+    },
+    get convention() { return convention; },
+    uniforms: shared,
+  };
+  return api;
 }

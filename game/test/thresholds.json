@@ -53,5 +53,8 @@
     "ssimMin": 0.5,
     "ssimGapMin": 0.15,
     "projectionNonBlackMin": 0.9
+  },
+  "P4.1": {
+    "ssimMin": 0.85
   }
 }

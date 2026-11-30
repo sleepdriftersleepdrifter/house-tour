@@ -13,11 +13,13 @@ import { createGyroButton } from './ui/gyroButton.js';
 import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
-import { createProjectionMaterial, DEFAULT_CONVENTION } from './render/projectionMaterial.js';
+import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
 import { loadAtlas } from './render/meshAtlas.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
+// Quality preset until P5.2's settings exist: ?quality=, else phones Low and everything else High.
+const preset = CONFIG.projection.slots[dbg.quality] ? dbg.quality : matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
@@ -127,36 +129,47 @@ async function initTiles() {
   tilesCtx.tiles = createTileLoader({ renderer, sweeps, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
 }
 
-// Debug view (P3.3): the mesh coloured by one sweep's panorama via the projection material. `__game.projection`
-// lets the calibration search switch sweep, convention and meshtex without reloading.
+// mode=projection: the mesh coloured by one sweep's panorama through the production projection material (P4.1).
+// `__game.projection` lets tests switch sweep, convention and meshtex without reloading.
 async function initProjection() {
-  const { sweeps, tiles, calibration } = tilesCtx;
-  const proj = createProjectionMaterial();
-  // A searched convention is used only once its calibration passed; until then Matterport's (from showcase.js).
-  proj.setConvention(calibration.projection?.passed ? calibration.projection.winner : DEFAULT_CONVENTION);
-  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.material; };
-  const i = dbg.sweep ?? 0;
-  proj.setSweep(sweeps[i], await tiles.get(i, dbg.res ?? '1k'));
-  setMeshtex(false);
-  if (!dbg.cam) {
+  const { sweeps, tiles } = tilesCtx;
+  const proj = createProjectionMaterial({ slots: CONFIG.projection.slots[preset] });
+  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
+  const res = dbg.res ?? '1k';
+  const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {
+    proj.setSweep(sweeps[i], await tiles.get(i, res));
     camera.position.fromArray(sweeps[i].pos);
-    camera.rotation.set((dbg.pitch ?? 0) * Math.PI / 180, (dbg.yaw ?? 0) * Math.PI / 180, 0, 'YXZ');
-  }
+    camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
+    render();
+  };
+  const i = dbg.sweep ?? 0;
+  setMeshtex(false);
+  if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res));
+  else await showSweep(i);
   await renderer.compileAsync(scene, camera);
   window.__game.projection = {
-    proj, setMeshtex, sweeps, render,
+    proj, setMeshtex, sweeps, render, showSweep,
     programs: () => renderer.info.programs.length,
     calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
   };
 }
 
+// mode=skybox: the sweep's raw cube map as three.js's own background, turned to the sweep's pose with the same calibrated
+// world -> lookup matrix (an independent path from the projection shader). three's background lookup is
+// F_x · Rᵀ · dir for a CubeTexture, and ours is F_x · (C · R(q⁻¹)) · dir, so R = (C · R(q⁻¹))ᵀ.
+async function initSkybox() {
+  const i = dbg.sweep ?? 0;
+  scene.background = await tilesCtx.tiles.get(i, dbg.res ?? '1k');
+  const m = panoMatrix(tilesCtx.sweeps[i].quat);
+  const e = m.elements; e[0] = -e[0]; e[3] = -e[3]; e[6] = -e[6]; // undo F_x: C · R(q⁻¹)
+  m.transpose();
+  scene.backgroundRotation.setFromRotationMatrix(new THREE.Matrix4().setFromMatrix3(m));
+  if (!dbg.cam) camera.position.fromArray(tilesCtx.sweeps[i].pos);
+}
+
 async function init() {
   await initTiles();
-  if (dbg.mode === 'skybox') {
-    // Debug view (P3.2): just the sweep's cube map as the background, no mesh.
-    scene.background = await tilesCtx.tiles.get(dbg.sweep ?? 0, dbg.res ?? '1k');
-    return;
-  }
+  if (dbg.mode === 'skybox') return initSkybox();
   await loadHouse();
   if (dbg.mode === 'projection') return initProjection();
   if (dbg.freeze) return;
