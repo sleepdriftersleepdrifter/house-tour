@@ -11,5 +11,13 @@
     "floorFracMin": 0.9,
     "rayRangeM": 25,
     "rayFracMin": 0.95
+  },
+  "P1.3": {
+    "sweeps": [
+      0,
+      50,
+      120
+    ],
+    "nonBlackMin": 0.9
   }
 }
