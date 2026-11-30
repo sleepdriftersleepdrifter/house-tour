@@ -849,6 +849,7 @@ committing, `npm run check` runs everything. Both use `--reporter=line`. Pipe lo
 | GPU memory on laptops / phones | WebGL context lost; iOS reloads the tab | Low preset (75 MB, N = 2, 1k only). On `webglcontextlost`, drop one preset level and restore the session at the same position. P5.4 baked mode as a last resort |
 | Gyro permission denied or no gyro | No `deviceorientation` events within 1 s | Drag-to-look fallback plus a toast; the gyro toggle is shown greyed out |
 | Gyro drift / sudden jumps | View slowly rotates or snaps | Use relative `deviceorientation` (not absolute/compass), slerp smoothing, drag to re-centre `yawOffset` |
+| CI stalls under software GL (SwiftShader) | `newContext` / screenshot timeouts, missed 1 s budgets right after `ready` | `ready` only after every texture is uploaded (`initTexture` + `compileAsync`) and a frame is presented; render only when the view changes (gyro included); input-only e2e may run at `deviceScaleFactor: 1` |
 | Emulated touch/gyro passes but real phones misbehave | Bug reports from real devices | Optional human device check (Appendix A). Add a regression e2e test for every real-device bug |
 | Service worker serves a stale build | Old version after deploy | Versioned caches, an "Update available" toast, and network-first for `index.html` |
 | Cache fills phone storage | `QuotaExceededError` | Entry cap on the tile cache. Catch quota errors and clear the tile cache (never the shell) |

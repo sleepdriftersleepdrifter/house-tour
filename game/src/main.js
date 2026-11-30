@@ -57,7 +57,10 @@ async function loadHouse() {
   });
   scene.add(gltf.scene);
   if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
-  // Wait for textures to finish uploading before the first frame.
+  // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
+  // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
+  for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
+  await renderer.compileAsync(scene, camera);
   render();
 }
 
@@ -109,7 +112,10 @@ async function init() {
   if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
 }
 
-init().then(() => {
+const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+init().then(async () => {
   render();
+  // `ready` = the first real frame has been presented (the GPU work above is done), not merely submitted.
+  await nextFrame(); await nextFrame();
   markReady();
 });
