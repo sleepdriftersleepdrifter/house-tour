@@ -1,7 +1,7 @@
 // Projection material (P4.1; v0 was the P3.3 prototype). Every surface point is coloured by a sweep's cube map in the
 // direction (point - sweep position), turned into the sweep's lookup frame by `panoMat` (world -> sweep-local, with the
 // P3.3 calibration baked in). Uniforms are arrays sized by the quality preset's N (slots), ready for sweep selection
-// (P4.2), occlusion (P4.3: per-slot depth cubes, see depthCubes.js) and blending (P4.4). Shared pano uniforms + one material per mesh texture (meshMap fallback).
+// (P4.2), occlusion (P4.3: per-slot depth cubes, see depthCubes.js) and blending (P4.4: blender.js drives the slot weights). Shared pano uniforms + one material per mesh texture (meshMap fallback).
 import * as THREE from 'three';
 import vertexShader from './shaders/projection.vert.glsl?raw';
 import fragmentTemplate from './shaders/projection.frag.glsl?raw';
@@ -70,6 +70,8 @@ export function createProjectionMaterial({ slots = 1, depthFormat = 'float' } = 
     occlusion: { value: 0 },
     biasM: { value: CONFIG.depth.biasM },
     biasPerM: { value: CONFIG.depth.biasPerM },
+    normalPow: { value: CONFIG.blend.normalPow },
+    fallbackEps: { value: CONFIG.blend.fallbackEps },
   };
   const defines = depthDefines(depthFormat === 'rgba8');
   const fragmentShader = fragmentShaderFor(slots);

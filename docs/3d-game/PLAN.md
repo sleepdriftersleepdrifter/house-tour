@@ -135,7 +135,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | done |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | done |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | done |
-| P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | todo |
+| P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | done |
 | P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | todo |
 | P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
 | P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | todo |
@@ -777,6 +777,7 @@ screenshot assertion in the harness (section 7).
 - **Per-fragment weight:** `w_i = visible_i × fade_i × 1 / (ε + |player − S_i|²) × max(0, dot(n_P, normalize(S_i − P)))^0.5`. The `fade_i` term animates 0 → 1 over 300 ms when a sweep becomes active.
 - **Fallback:** if `Σw < ε`, use `meshMap`. Mix in the mesh texture only on fragments no sweep can see.
 - **Done when:** a 5 s scripted walk between 3 sweeps records frames at 10 fps. No two consecutive frames differ by more than a mean absolute luma delta of 12/255 (no popping), and no frame has a pure-black pixel ratio above 0.5 %. **M2 reached.**
+- **Result:** `src/render/blender.js` owns the N slots: newcomers take a free slot once loaded and fade in over 300 ms; leavers fade out and only then free the slot. JS writes `fade × (1/(ε+d²))` (normalised to the strongest slot); the shader multiplies visibility and the facing term (flat normal from `dFdx/dFdy`, turned toward the viewer); the mesh texture enters with the fixed weight `fallbackEps` = 1e-3, so it shows only where Σw ≈ 0. `?mode=projection` without `freeze` blends live while walking (selector at 10 Hz); plain play stays meshtex until P5.2 makes it the default. Walk = 0 → 13 → 77 (first straight same-floor chain into another room), 51 frames, 9 sweeps blended. **Metric note:** the raw consecutive-frame delta can't meet 12/255 for any renderer: walking alone moves 20–40/255 per frame (measured with the mesh texture on the same walk). So the test measures **pop** = frame f−1's blend vs frame f's blend at frame f's pose: 2.35/255 (equal weights without fades, the P4.3 setup, gives 8.6 → threshold tightened to 6), and **excess** = raw delta minus the meshtex delta: 10.0/255 ≤ 12 (raw max 35.9). Max black 0.028 %.
 
 #### P4.5 Resolution streaming
 - **Goal:** sharp up close within the memory budget.

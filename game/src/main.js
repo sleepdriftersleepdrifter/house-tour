@@ -17,6 +17,7 @@ import { createProjectionMaterial, panoMatrix } from './render/projectionMateria
 import { loadAtlas } from './render/meshAtlas.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createSelector } from './sweeps/selector.js';
+import { createBlender } from './render/blender.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -88,6 +89,7 @@ async function loadHouse() {
 
 let spawns = null;
 let gyro = null;
+const live = { projection: null }; // per-frame hook set by initProjection when walking with mode=projection
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement);
   if (matchMedia('(pointer: coarse)').matches) {
@@ -119,7 +121,10 @@ if (!dbg.freeze) {
       }
     }
     gyro?.update();
-    if (player.update((now - last) / 1000) || moved) render();
+    const dt = (now - last) / 1000;
+    const stepped = player.update(dt);
+    const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
+    if (stepped || moved || blending) render();
     last = now;
     requestAnimationFrame(tick);
   };
@@ -143,9 +148,14 @@ async function initProjection() {
   const proj = createProjectionMaterial({ slots, depthFormat });
   const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat });
   const selector = createSelector(sweeps, houseBVH, { n: slots });
-  proj.setOcclusion(dbg.occlusion !== 0);
-  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
   const res = dbg.res ?? '1k';
+  proj.setOcclusion(dbg.occlusion !== 0);
+  // Blended multi-sweep projection (P4.4): selector -> blender -> slot uniforms.
+  const blender = createBlender({
+    proj, sweeps,
+    load: async (id) => { const cube = await tiles.get(id, res); return { cube, depth: depths.get(sweeps[id], blender.keep) }; },
+  });
+  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
   const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {
@@ -168,13 +178,60 @@ async function initProjection() {
     render();
     return ids;
   };
+  // Scripted walk (P4.4 test): a polyline through sweep positions, sampled at fixed steps of virtual time. Each step
+  // re-runs the selector, waits for tile loads (so the frames are deterministic) and advances the fades by dt.
+  // The walk starts primed, as if the player had been standing at its first point.
+  let walk = null;
+  const walkTo = (t) => {
+    const { pts, lens, total, yaw } = walk;
+    let d = Math.min(Math.max(t, 0), 1) * total, k = 0;
+    while (k < lens.length - 1 && d > lens[k]) d -= lens[k++];
+    const f = lens[k] ? d / lens[k] : 0;
+    return { pos: pts[k].clone().lerp(pts[k + 1], f), yaw };
+  };
+  // Split in two so a test can see blending alone: walkMove places the camera and re-selects (uniforms still hold the
+  // previous frame's blend), walkBlend advances the fades and writes the new weights at the same pose.
+  const walkMove = async (t) => {
+    const { pos, yaw } = walkTo(t);
+    blender.setActive(selector.select(pos));
+    await blender.settled();
+    camera.position.copy(pos);
+    aim(yaw, 0);
+    render();
+  };
+  const walkBlend = (dt) => {
+    if (dt === 0) blender.prime();
+    blender.update(dt, camera.position);
+    render();
+    return { pos: camera.position.toArray(), slots: blender.state() };
+  };
+  const walkFrame = async (t, dt) => { await walkMove(t); return walkBlend(dt); };
+  const startWalk = async (ids) => {
+    const pts = ids.map((id) => new THREE.Vector3(...sweeps[id].pos));
+    const lens = pts.slice(1).map((p, k) => p.distanceTo(pts[k]));
+    const a = pts[0], b = pts.at(-1); // one fixed heading (first -> last point): turning would add its own frame deltas
+    const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)) * 180 / Math.PI;
+    walk = { pts, lens, total: lens.reduce((x, y) => x + y, 0), yaw };
+    selector.reset();
+    blender.reset();
+    return walkFrame(0, 0);
+  };
   const i = dbg.sweep ?? 0;
   setMeshtex(false);
-  if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
+  if (!dbg.freeze) {
+    // Walking with ?mode=projection: the blender follows the player (selector at CONFIG.selection.hz).
+    let since = Infinity;
+    live.projection = (dt, eye) => {
+      since += dt;
+      if (since >= 1 / CONFIG.selection.hz) { since = 0; blender.setActive(selector.select(eye)); }
+      return blender.update(dt, eye);
+    };
+  } else if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
   else await showSweep(i);
   await renderer.compileAsync(scene, camera);
   window.__game.projection = {
-    proj, setMeshtex, sweeps, render, showSweep, showAt,
+    proj, setMeshtex, sweeps, render, showSweep, showAt, startWalk, walkFrame, walkMove, walkBlend,
+    blendState: () => blender.state(),
     setOcclusion: (on) => { proj.setOcclusion(on); render(); },
     depthStats: () => depths.stats(),
     programs: () => renderer.info.programs.length,
@@ -199,7 +256,7 @@ async function init() {
   await initTiles();
   if (dbg.mode === 'skybox') return initSkybox();
   await loadHouse();
-  if (dbg.mode === 'projection') return initProjection();
+  if (dbg.mode === 'projection') await initProjection();
   if (dbg.freeze) return;
   spawns = await loadSpawns();
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
