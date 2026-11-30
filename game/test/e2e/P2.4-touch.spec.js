@@ -24,7 +24,7 @@ test('P2.4 @mobile joystick is bottom-centre', async ({ page }, info) => {
   await page.screenshot({ path: `test-results/mobile/p2.4-${name}.png` });
 });
 
-test('P2.4 @mobile joystick speed: rim runs 3.2, half walks 1.6', async ({ page }) => {
+test('P2.4 @mobile @portrait joystick speed: rim runs 3.2, half walks 1.6', async ({ page }) => {
   test.setTimeout(180000);
   await start(page);
   const j = await joy(page);

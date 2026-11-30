@@ -12,7 +12,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', grepInvert: /@mobile/, use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
     { name: 'mobile', grepInvert: /@desktop/, use: { ...devices['Pixel 7'] } },
-    { name: 'mobile-landscape', grepInvert: /@desktop/, use: { ...devices['Pixel 7 landscape'] } },
+    // Landscape only runs layout-dependent tests; @portrait marks the ones where orientation doesn't matter.
+    { name: 'mobile-landscape', grepInvert: /@desktop|@portrait/, use: { ...devices['Pixel 7 landscape'] } },
   ],
   webServer: { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
 });

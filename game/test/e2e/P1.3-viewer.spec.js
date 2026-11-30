@@ -15,7 +15,7 @@ const sweeps = raw.filter((s) => s.alignment_type === 'aligned')
 
 test.describe.configure({ timeout: 120000 });
 for (const n of T.sweeps) {
-  test(`P1.3 sweep ${n} four yaws are not black`, async ({ page }, info) => {
+  test(`P1.3 @desktop sweep ${n} four yaws are not black`, async ({ page }, info) => {
     for (const yaw of [0, 90, 180, 270]) {
       const png = await shot(page, { w: 640, h: 480, cam: sweeps[n].join(','), yaw },
         { path: `test-results/${info.project.name}/p1-sweep${n}-yaw${yaw}.png` });

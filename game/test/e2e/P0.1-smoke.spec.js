@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('P0.1 canvas is not black', async ({ page }, info) => {
+test('P0.1 @portrait canvas is not black', async ({ page }, info) => {
   await page.goto('/');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: info.outputPath('smoke.png') });
@@ -21,7 +21,7 @@ test('P0.1 canvas is not black', async ({ page }, info) => {
   expect(bright).toBeGreaterThan(0.5);
 });
 
-test('P0.1 archive served in dev: 171 sweeps', async ({ page }) => {
+test('P0.1 @desktop archive served in dev: 171 sweeps', async ({ page }) => {
   await page.goto('/');
   const n = await page.evaluate(async () => {
     const j = await (await fetch('../my.matterport.com/api/v2/models/BGMifUnvLxQ/sweeps')).json();

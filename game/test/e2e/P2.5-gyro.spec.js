@@ -32,18 +32,14 @@ async function settle(page) {
 }
 const send = async (page, a, angle = 0) => { await gyro(page, a, angle); return settle(page); };
 
-test('P2.5 @mobile beta 90 = horizon, beta 135 = looking up 45°', async ({ page }, info) => {
-  await open(page);
+test('P2.5 @mobile @portrait orientation maths: beta 90 = horizon, beta 135 = up 45°, alpha +90° = yaw +90° (screen angles 0 and 90)', async ({ page }, info) => {
+  await open(page); // one page load for all the angle checks
   let p = await send(page, { alpha: 0, beta: 135, gamma: 0 });
   expect(Math.abs(p.pitch - 45)).toBeLessThanOrEqual(T.pitch45TolDeg);
   expect(p.gyroActive).toBe(true);
   p = await send(page, { alpha: 0, beta: 90, gamma: 0 });
   expect(Math.abs(p.pitch)).toBeLessThanOrEqual(T.pitchTolDeg);
   await page.screenshot({ path: `test-results/${info.project.name}/p2.5-gyro-horizon.png` });
-});
-
-test('P2.5 @mobile alpha +90° = yaw +90° (portrait and landscape screen angles)', async ({ page }) => {
-  await open(page);
   // [screenAngle, beta, gamma] for a phone held upright in that orientation.
   for (const [angle, beta, gamma] of [[0, 90, 0], [90, 0, -90]]) {
     const a = await send(page, { alpha: 0, beta, gamma }, angle);
@@ -53,7 +49,7 @@ test('P2.5 @mobile alpha +90° = yaw +90° (portrait and landscape screen angles
   }
 });
 
-test('P2.5 @mobile a 200 px drag with the gyro on turns yawOffset, and the next gyro event keeps it', async ({ page }) => {
+test('P2.5 @mobile @portrait a 200 px drag with the gyro on turns yawOffset, and the next gyro event keeps it', async ({ page }) => {
   await open(page);
   const ev = { alpha: 20, beta: 90, gamma: 0 };
   const before = await send(page, ev);
@@ -72,7 +68,7 @@ test('P2.5 @mobile a 200 px drag with the gyro on turns yawOffset, and the next 
   expect(Math.abs(dragged.pitch)).toBeLessThanOrEqual(T.pitchTolDeg); // drag did not tilt the view
 });
 
-test('P2.5 @mobile gyro off: events do nothing, the view holds, and the choice persists', async ({ page }) => {
+test('P2.5 @mobile @portrait gyro off: events do nothing, the view holds, and the choice persists', async ({ page }) => {
   await open(page);
   await send(page, { alpha: 0, beta: 135, gamma: 0 });
   const toggle = page.locator('#gyro-toggle');
@@ -96,7 +92,7 @@ test('P2.5 @mobile gyro off: events do nothing, the view holds, and the choice p
   expect((await player(page)).gyroActive).toBe(false);
 });
 
-test('P2.5 @mobile no sensor events within 1 s: toast + greyed toggle, drag-to-look still works', async ({ page }, info) => {
+test('P2.5 @mobile @portrait no sensor events within 1 s: toast + greyed toggle, drag-to-look still works', async ({ page }, info) => {
   // Real mode, no permission API (Android-style): Chromium emulation sends no non-null orientation events.
   await page.addInitScript(() => { delete DeviceOrientationEvent.requestPermission; });
   await open(page, '');
@@ -122,7 +118,7 @@ test('P2.5 @mobile no sensor events within 1 s: toast + greyed toggle, drag-to-l
   }
 });
 
-test('P2.5 @mobile iOS-style permission: requested inside the start tap; denied falls back with a toast', async ({ page }) => {
+test('P2.5 @mobile @portrait iOS-style permission: requested inside the start tap; denied falls back with a toast', async ({ page }) => {
   await page.addInitScript(() => {
     window.__permCalls = [];
     DeviceOrientationEvent.requestPermission = async () => {
@@ -152,7 +148,7 @@ test('P2.5 @mobile a look-drag that starts on the toast text still turns the vie
   await expect(page.locator('#toast')).toBeVisible(); // the toast itself did not react
 });
 
-test('P2.5 @mobile iOS-style permission granted: events then drive the camera', async ({ page }) => {
+test('P2.5 @mobile @portrait iOS-style permission granted: events then drive the camera', async ({ page }) => {
   await page.addInitScript(() => { DeviceOrientationEvent.requestPermission = async () => 'granted'; });
   await open(page, '');
   const p = await send(page, { alpha: 0, beta: 135, gamma: 0 });

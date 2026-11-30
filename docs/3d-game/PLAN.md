@@ -578,7 +578,7 @@ screenshot assertion in the harness (section 7).
   3. Helpers: `shot(page, params) → PNG buffer`, `ssim(a, b)`, `meanLuma(png)`, `nonBlackRatio(png)`. Use `pngjs` + `ssim.js` or `pixelmatch`.
   4. Playwright config with **two projects**, both Chromium with `--use-gl=angle --use-angle=swiftshader` and trace off. (Chromium is pre-installed in the cloud environment; don't run `playwright install`.)
      - `desktop`: 1280×720, `deviceScaleFactor: 1`.
-     - `mobile`: `devices['Pixel 7']` (`hasTouch`, `isMobile`, real DPR) plus a landscape variant. Tests can be tagged `@desktop` / `@mobile`. Untagged tests run on both.
+     - `mobile`: `devices['Pixel 7']` (`hasTouch`, `isMobile`, real DPR) plus a landscape variant. Tests can be tagged `@desktop` / `@mobile`. Untagged tests run on both. `@portrait` = skip the landscape project (orientation can't matter); keep landscape for layout, joystick placement and screen-angle tests.
   5. Mobile helpers:
      - `touch(page, points[])`: multi-touch start/move/end through CDP `Input.dispatchTouchEvent`. `page.touchscreen` only does taps.
      - `gyro(page, {alpha, beta, gamma}, screenAngle=0)`: dispatches synthetic `deviceorientation` events. A debug param `?gyro=fake` makes `gyro.js` skip the permission step and accept these events.
