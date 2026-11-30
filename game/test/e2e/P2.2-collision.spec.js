@@ -33,7 +33,15 @@ test('P2.2 @desktop player settles on the floor and a wall stops it', async ({ p
     const p = await player();
     return WALL_Z - p.pos[2];
   }, { timeout: 30000, intervals: [250] }).toBeLessThan(0.5);
-  await page.waitForTimeout(1000); // keep pushing into the wall
+  // Keep pushing until the player stops moving (software GL may render only a few frames per second, so a fixed
+  // wait can end while it is still walking): two reads 500 ms apart within 1 mm.
+  let prev = Infinity;
+  await expect.poll(async () => {
+    const z = (await player()).pos[2];
+    const still = Math.abs(z - prev) < 0.001;
+    prev = z;
+    return still;
+  }, { timeout: 30000, intervals: [500] }).toBe(true);
   await page.keyboard.up('KeyW');
   await page.screenshot({ path: `test-results/${info.project.name}/p2.2-at-wall.png` });
   const end = await player();
