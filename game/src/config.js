@@ -2,7 +2,11 @@
 export const CONFIG = {
   debug: { defaultWidth: 0, defaultHeight: 0 },
   viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
-  input: { mouseSensitivity: 0.0022 }, // rad per pixel
+  input: {
+    mouseSensitivity: 0.0022, // rad per pixel
+    touchLookDegPerPx: 0.25,
+    joystick: { basePx: 120, knobPx: 52, bottomPx: 24, hitPadPx: 24, deadZone: 0.1, runAt: 0.85 },
+  },
   player: {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep

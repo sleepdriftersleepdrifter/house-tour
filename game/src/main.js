@@ -6,6 +6,9 @@ import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
 import { buildCollisionGeometry, createBVH } from './player/collision.js';
 import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
+import { attachTouch } from './input/touch.js';
+import { createJoystick } from './ui/joystick.js';
+import { showStartOverlay } from './ui/startOverlay.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -58,6 +61,10 @@ async function loadHouse() {
 let spawns = null;
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement);
+  if (matchMedia('(pointer: coarse)').matches) {
+    attachTouch(mixer, renderer.domElement, createJoystick());
+    showStartOverlay();
+  }
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
   let last = performance.now();
   const tick = (now) => {
