@@ -13,20 +13,19 @@ const open = async (page, query = '?gyro=fake') => {
   await expect(page.locator('#start-overlay')).toHaveCount(0);
 };
 const player = (page) => page.evaluate(() => window.__game.getPlayer());
-const frames = (page) => page.evaluate(() => window.__game.stats().frame);
 const wrap = (d) => ((d + 540) % 360) - 180;
-/** Wait until yaw and pitch stop changing (slerp smoothing converged), with new frames in between. */
+/** Wait until yaw and pitch stop changing (slerp converged). Samples once per two animation frames: the game
+ *  only renders when the view changes, so the render counter can't be used. */
 async function settle(page) {
-  let prev = await player(page), f = await frames(page), good = 0;
+  const tick = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  let prev = await player(page), good = 0;
   await expect.poll(async () => {
-    const nf = await frames(page);
-    if (nf === f) return false;
-    f = nf;
+    await tick();
     const p = await player(page);
     good = Math.abs(wrap(p.yaw - prev.yaw)) < 0.2 && Math.abs(p.pitch - prev.pitch) < 0.2 ? good + 1 : 0;
     prev = p;
     return good >= 3;
-  }, { timeout: 40000, intervals: [100] }).toBe(true);
+  }, { timeout: 40000, intervals: [50] }).toBe(true);
   return prev;
 }
 const send = async (page, a, angle = 0) => { await gyro(page, a, angle); return settle(page); };

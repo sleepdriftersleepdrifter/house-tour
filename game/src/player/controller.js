@@ -5,6 +5,7 @@ import { createBody } from './collision.js';
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
+const _prevQ = new THREE.Quaternion();
 
 export function createController(camera, mixer) {
   const P = CONFIG.player;
@@ -28,6 +29,7 @@ export function createController(camera, mixer) {
     update(dtRaw) {
       const dt = Math.min(Math.max(dtRaw, 0), P.maxDt);
       const look = mixer.consumeLookDelta();
+      _prevQ.copy(camera.quaternion);
       if (mixer.absOrientation) {
         // yaw/pitch integration is overridden; movement heading follows the camera's yaw.
         _e.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -38,6 +40,9 @@ export function createController(camera, mixer) {
         pitch = Math.max(-maxPitch, Math.min(maxPitch, pitch + look.pitch));
       }
       applyRotation();
+      // Gyro mode: re-render only if the view really turned (a held phone must not burn a frame per tick).
+      const turned = look.yaw !== 0 || look.pitch !== 0 ||
+        (!!mixer.absOrientation && camera.quaternion.angleTo(_prevQ) > CONFIG.input.gyro.minRenderRad);
 
       const speed = P.walkSpeed + (P.runSpeed - P.walkSpeed) * Math.min(Math.max(mixer.run, 0), 1);
       const mx = mixer.move.x, my = mixer.move.y;
@@ -58,13 +63,13 @@ export function createController(camera, mixer) {
         const moved = Math.abs(camera.position.x - px) + Math.abs(camera.position.y - py) + Math.abs(camera.position.z - pz) > 1e-6;
         // Pressed into a wall: don't keep a phantom velocity along the blocked axis.
         if (!moved) vel.set(0, 0, 0);
-        return moved || look.yaw !== 0 || look.pitch !== 0 || !!mixer.absOrientation;
+        return moved || turned;
       }
       if (moving) {
         camera.position.x += vel.x * dt;
         camera.position.z += vel.z * dt;
       } else { vel.set(0, 0, 0); }
-      return moving || look.yaw !== 0 || look.pitch !== 0 || !!mixer.absOrientation;
+      return moving || turned;
     },
     setPose({ pos, yawDeg, pitchDeg } = {}) {
       if (pos) {

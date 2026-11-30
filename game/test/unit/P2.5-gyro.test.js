@@ -128,3 +128,15 @@ test('P2.5 controller: gyro camera = Ry(yawOffset) * absOrientation; drag moves 
   ctl.setPose({ yawDeg: 90 });
   expect(new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y * R2D).toBeCloseTo(90, 3);
 });
+
+test('P2.5 controller: a held gyro orientation does not request re-renders; a turn does', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const mixer = createMixer();
+  const ctl = createController(camera, mixer);
+  mixer.absOrientation = deviceQuaternion(new THREE.Quaternion(), 10, 90, 0, 0); // != identity start
+  expect(ctl.update(1 / 60)).toBe(true); // first frame applies the orientation
+  expect(ctl.update(1 / 60)).toBe(false);
+  expect(ctl.update(1 / 60)).toBe(false);
+  mixer.absOrientation = deviceQuaternion(new THREE.Quaternion(), 5, 90, 0, 0);
+  expect(ctl.update(1 / 60)).toBe(true);
+});
