@@ -110,7 +110,14 @@ test('P2.5 @mobile @portrait no sensor events within 1 s: toast + greyed toggle,
     for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click'])
       addEventListener(t, (e) => window.__ev.push(`${t}:${e.target.id || e.target.tagName}@${Math.round(performance.now())}`), true);
   });
-  await page.locator('#toast button').tap();
+  // CI showed all four touch/pointer events arriving in the same millisecond but no `click` (Chrome dropped a 0 ms tap
+  // fired right after the swipe). Press like a finger would: settle after the swipe, hold for 60 ms.
+  await page.waitForTimeout(500);
+  const bb = await page.locator('#toast button').boundingBox();
+  const pt = { id: 1, x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
+  await touch(page, 'start', [pt]);
+  await page.waitForTimeout(60);
+  await touch(page, 'end', []);
   try {
     await expect(page.locator('#toast')).toHaveCount(0);
   } catch (e) {
