@@ -67,5 +67,14 @@
     "rgba8SsimTol": 0.01,
     "packTolM": 0.01,
     "packRangeM": 20
+  },
+  "P4.4": {
+    "seconds": 5,
+    "fps": 10,
+    "popDeltaMax": 6,
+    "excessDeltaMax": 12,
+    "blackRatioMax": 0.005,
+    "minSweepsBlended": 3,
+    "fadeMs": 300
   }
 }

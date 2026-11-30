@@ -38,5 +38,8 @@ export const CONFIG = {
   // Sweep selection (P4.2): score = distance + blockedM if the line of sight is blocked + otherFloorM on another floor;
   // a newcomer must beat the active sweep it replaces by hysteresisM; hz = selector rate in the render loop.
   selection: { blockedM: 2.0, otherFloorM: 5.0, hysteresisM: 0.3, nearestExtra: 8, hz: 10, losEpsM: 0.05 },
+  // Blending (P4.4): fade-in/out time of a sweep entering/leaving the active set, ε of the 1/(ε + d²) distance term (m²),
+  // exponent of the facing term, and the mesh texture's fixed weight (it only shows where no sweep sees the surface).
+  blend: { fadeMs: 300, distEpsM2: 0.1, normalPow: 0.5, fallbackEps: 1e-3 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };
