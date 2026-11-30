@@ -1,0 +1,55 @@
+name: ci
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /game/
+            /tools/
+            /docs/
+            /CLAUDE.md
+            /my.matterport.com/api/
+            /cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/*.dam
+            /cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/*_texture_jpg_*/
+            /cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/pan/low/
+          sparse-checkout-cone-mode: false
+      - name: Sparse-checkout the tile folders listed in tools/ci-sweeps.txt
+        run: |
+          M='cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles'
+          git sparse-checkout add $(grep -v '^#' tools/ci-sweeps.txt | grep . | sed "s#^#/$M/#; s#\$#/#")
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            game/package-lock.json
+            tools/package-lock.json
+      - run: npm ci
+        working-directory: game
+      - run: npm ci
+        working-directory: tools
+      - run: npx playwright install --with-deps chromium
+        working-directory: game
+      - run: npm test
+        working-directory: tools
+      - run: npm run check:ci
+        working-directory: game
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: game/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
