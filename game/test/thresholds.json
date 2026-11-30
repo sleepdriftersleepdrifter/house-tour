@@ -56,5 +56,9 @@
   },
   "P4.1": {
     "ssimMin": 0.85
+  },
+  "P4.2": {
+    "maxChangesBetween": 2,
+    "n": 4
   }
 }

@@ -32,5 +32,8 @@ export const CONFIG = {
   // Projection material (P4.1): sweeps projected at once (N) per quality preset. Texture units used = N panos + N depth
   // cubes (P4.3) + 1 mesh texture, so N <= 4 keeps it <= 9 of the 16 WebGL2 guarantees. P5.2 owns the preset table.
   projection: { slots: { low: 2, medium: 3, high: 4 } },
+  // Sweep selection (P4.2): score = distance + blockedM if the line of sight is blocked + otherFloorM on another floor;
+  // a newcomer must beat the active sweep it replaces by hysteresisM; hz = selector rate in the render loop.
+  selection: { blockedM: 2.0, otherFloorM: 5.0, hysteresisM: 0.3, nearestExtra: 8, hz: 10, losEpsM: 0.05 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };

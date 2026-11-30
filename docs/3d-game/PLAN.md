@@ -133,7 +133,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | done |
 | P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | done |
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | done |
-| P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
+| P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | done |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | todo |
 | P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | todo |
