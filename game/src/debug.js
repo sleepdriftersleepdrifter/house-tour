@@ -1,0 +1,64 @@
+// Debug/test hooks driven by URL params (see PLAN P0.2).
+// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8
+const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+export function parseDebug(search = location.search) {
+  const q = new URLSearchParams(search);
+  const cam = q.get('cam')?.split(',').map(Number);
+  return {
+    cam: cam?.length === 3 && cam.every(Number.isFinite) ? cam : null,
+    yaw: num(q.get('yaw')),
+    pitch: num(q.get('pitch')),
+    fov: num(q.get('fov')),
+    mode: q.get('mode') || 'meshtex',
+    sweep: num(q.get('sweep')),
+    freeze: q.get('freeze') === '1',
+    w: num(q.get('w')),
+    h: num(q.get('h')),
+    gyro: q.get('gyro'),
+    quality: q.get('quality'),
+    depthFormat: q.get('depthFormat'),
+  };
+}
+
+const D2R = Math.PI / 180;
+
+// Installs window.__game. `ctx` = { renderer, camera, scene, render(), player }.
+export function installDebug(ctx, dbg) {
+  const { camera, renderer } = ctx;
+  const euler = { yaw: 0, pitch: 0 };
+  const setCamera = ({ pos, yaw, pitch, fov } = {}) => {
+    if (pos) camera.position.set(pos[0], pos[1], pos[2]);
+    if (yaw != null) euler.yaw = yaw;
+    if (pitch != null) euler.pitch = pitch;
+    camera.rotation.set(euler.pitch * D2R, euler.yaw * D2R, 0, 'YXZ');
+    if (fov != null) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    ctx.render();
+  };
+  if (dbg.cam || dbg.yaw != null || dbg.pitch != null || dbg.fov != null) {
+    setCamera({ pos: dbg.cam, yaw: dbg.yaw, pitch: dbg.pitch, fov: dbg.fov });
+  }
+  let resolveReady;
+  const ready = new Promise((r) => (resolveReady = r));
+  window.__game = {
+    ready,
+    debug: dbg,
+    stats: () => ({
+      frame: renderer.info.render.frame,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      textures: renderer.info.memory.textures,
+      geometries: renderer.info.memory.geometries,
+    }),
+    setCamera,
+    getPlayer: () => ({
+      pos: camera.position.toArray(),
+      yaw: euler.yaw,
+      pitch: euler.pitch,
+      fov: camera.fov,
+    }),
+    // Real implementation arrives with the sweep manifest (P3.1).
+    teleportToSweep: async (i) => { throw new Error(`teleportToSweep(${i}): sweeps not available yet`); },
+  };
+  return () => resolveReady();
+}
