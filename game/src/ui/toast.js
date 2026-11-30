@@ -5,7 +5,8 @@ export function showToast(text, parent = document.body) {
   const el = document.createElement('div');
   el.id = 'toast';
   el.setAttribute('role', 'status');
-  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:30;max-width:min(90vw,420px);box-sizing:border-box;' +
+  el.style.cssText = // left/right 0 + auto margins: with left:50% a fixed shrink-to-fit box only gets half the viewport to wrap in.
+    'position:fixed;left:0;right:0;margin:0 auto;width:max-content;z-index:30;max-width:min(90vw,420px);box-sizing:border-box;' +
     'top:calc(56px + env(safe-area-inset-top));display:flex;gap:10px;align-items:center;padding:10px 12px 10px 16px;' +
     'border-radius:10px;background:rgba(20,20,20,.88);color:#fff;font:500 15px system-ui,sans-serif;' +
     'pointer-events:none'; // click-through: a touch on the text still starts a look-drag; only the × is interactive

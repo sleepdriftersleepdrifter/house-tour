@@ -108,8 +108,18 @@ test('P2.5 @mobile no sensor events within 1 s: toast + greyed toggle, drag-to-l
   for (let i = 1; i <= 5; i++) { await touch(page, 'move', [{ id: 1, x: 40 + i * 20, y: 150 }]); await page.waitForTimeout(30); }
   await touch(page, 'end', []);
   await expect.poll(async () => Math.abs(wrap((await player(page)).yaw - y0)), { timeout: 30000, intervals: [200] }).toBeGreaterThan(20);
+  // Record the input events around the tap so a failure says which step went missing.
+  await page.evaluate(() => {
+    window.__ev = [];
+    for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click'])
+      addEventListener(t, (e) => window.__ev.push(`${t}:${e.target.id || e.target.tagName}@${Math.round(performance.now())}`), true);
+  });
   await page.locator('#toast button').tap();
-  await expect(page.locator('#toast')).toHaveCount(0);
+  try {
+    await expect(page.locator('#toast')).toHaveCount(0);
+  } catch (e) {
+    throw new Error(`${e.message}\ninput events: ${(await page.evaluate(() => window.__ev)).join(' ')}`);
+  }
 });
 
 test('P2.5 @mobile iOS-style permission: requested inside the start tap; denied falls back with a toast', async ({ page }) => {
