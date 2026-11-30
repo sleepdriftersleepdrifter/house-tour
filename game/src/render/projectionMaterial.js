@@ -1,10 +1,12 @@
 // Projection material (P4.1; v0 was the P3.3 prototype). Every surface point is coloured by a sweep's cube map in the
 // direction (point - sweep position), turned into the sweep's lookup frame by `panoMat` (world -> sweep-local, with the
 // P3.3 calibration baked in). Uniforms are arrays sized by the quality preset's N (slots), ready for sweep selection
-// (P4.2), occlusion (P4.3) and blending (P4.4). Shared pano uniforms + one material per mesh texture (meshMap fallback).
+// (P4.2), occlusion (P4.3: per-slot depth cubes, see depthCubes.js) and blending (P4.4). Shared pano uniforms + one material per mesh texture (meshMap fallback).
 import * as THREE from 'three';
 import vertexShader from './shaders/projection.vert.glsl?raw';
 import fragmentTemplate from './shaders/projection.frag.glsl?raw';
+import { CONFIG } from '../config.js';
+import { depthDefines, distanceChunk } from './depthCubes.js';
 
 /**
  * The calibrated convention (P3.3 winner #20, tested against calibration.json): d = F_x · C · R(q⁻¹) · (p − sweepPos),
@@ -49,21 +51,27 @@ export function panoMatrix(quat, { cubeRot, mirrorX, invertQuat } = CALIBRATION,
   return target;
 }
 
-/** Fragment shader for N slots. */
-export const fragmentShaderFor = (slots) => fragmentTemplate.replaceAll('PANO_SLOTS', String(slots));
+/** Fragment shader for N slots (distance.glsl decoder included for the RGBA8 depth path). */
+export const fragmentShaderFor = (slots) => `${distanceChunk}\n${fragmentTemplate.replaceAll('PANO_SLOTS', String(slots))}`;
 
 /**
  * @param slots  N, the number of sweeps the preset projects at once (CONFIG.projection.slots[preset]).
+ * @param depthFormat 'float' | 'rgba8': how the depth cubes (P4.3) store distance (a compile-time define).
  * `materialFor(meshtexMaterial)` gives the projection material for one mesh texture; all of them share the pano uniforms,
  * so `setSlot`/`setSweep`/`setConvention` change every material at once without recompiling (one shared program).
  */
-export function createProjectionMaterial({ slots = 1 } = {}) {
+export function createProjectionMaterial({ slots = 1, depthFormat = 'float' } = {}) {
   const shared = {
     panoMap: { value: new Array(slots).fill(null) },
     panoPos: { value: Array.from({ length: slots }, () => new THREE.Vector3()) },
     panoMat: { value: Array.from({ length: slots }, () => new THREE.Matrix3()) },
     panoWeight: { value: new Float32Array(slots) },
+    panoDepth: { value: new Array(slots).fill(null) },
+    occlusion: { value: 0 },
+    biasM: { value: CONFIG.depth.biasM },
+    biasPerM: { value: CONFIG.depth.biasPerM },
   };
+  const defines = depthDefines(depthFormat === 'rgba8');
   const fragmentShader = fragmentShaderFor(slots);
   const quats = new Array(slots).fill(null);
   let convention = CALIBRATION;
@@ -72,7 +80,7 @@ export function createProjectionMaterial({ slots = 1 } = {}) {
   const materialFor = (meshtex) => {
     if (!materials.has(meshtex)) {
       materials.set(meshtex, new THREE.ShaderMaterial({
-        name: 'ProjectionMaterial', vertexShader, fragmentShader, side: THREE.DoubleSide,
+        name: 'ProjectionMaterial', vertexShader, fragmentShader, defines, side: THREE.DoubleSide,
         uniforms: { ...shared, meshMap: { value: meshtex?.map ?? null } },
       }));
     }
@@ -84,19 +92,27 @@ export function createProjectionMaterial({ slots = 1 } = {}) {
     materialFor,
     /** A standalone material (no mesh texture), e.g. for tests. */
     get material() { return materialFor(null); },
-    /** Puts `sweep` (sweeps.json entry: Y-up pos + quat) with its CubeTexture into slot k. weight 0 disables the slot. */
-    setSlot(k, sweep, cube, weight = 1) {
+    /**
+     * Puts `sweep` (sweeps.json entry: Y-up pos + quat) with its CubeTexture into slot k. weight 0 disables the slot.
+     * `depth` = the sweep's depth cube (P4.3). A slot without one is never occluded (empty texels read as 0 = no geometry).
+     */
+    setSlot(k, sweep, cube, weight = 1, depth = null) {
       shared.panoMap.value[k] = cube;
+      shared.panoDepth.value[k] = depth;
       shared.panoPos.value[k].fromArray(sweep.pos);
       quats[k] = sweep.quat;
       panoMatrix(sweep.quat, convention, shared.panoMat.value[k]);
       shared.panoWeight.value[k] = cube ? weight : 0;
     },
-    clearSlot(k) { shared.panoMap.value[k] = null; quats[k] = null; shared.panoWeight.value[k] = 0; },
+    clearSlot(k) { shared.panoMap.value[k] = null; shared.panoDepth.value[k] = null; quats[k] = null; shared.panoWeight.value[k] = 0; },
+    /** Occlusion test on/off (uniform only). Off = the P4.1 behaviour. */
+    setOcclusion(on) { shared.occlusion.value = on ? 1 : 0; },
+    get occlusion() { return shared.occlusion.value === 1; },
+    depthFormat,
     /** Single-sweep projection: slot 0 only. */
-    setSweep(sweep, cube) {
+    setSweep(sweep, cube, depth = null) {
       for (let k = 1; k < slots; k++) api.clearSlot(k);
-      api.setSlot(0, sweep, cube, 1);
+      api.setSlot(0, sweep, cube, 1, depth);
     },
     /** Overrides the baked calibration (P3.3 search only). Uniforms only: never recompiles. */
     setConvention(c) {

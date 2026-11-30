@@ -56,7 +56,8 @@ const meanAbs = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += M
 async function main() {
   const { sweeps } = JSON.parse(fs.readFileSync(path.join(root, 'game/public/data/sweeps.json'), 'utf8'));
   // Only sweeps whose tiles CI checks out (tools/ci-sweeps.txt), so the e2e search can run there too.
-  const ci = fs.readFileSync(path.join(root, 'tools/ci-sweeps.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
+  // Lines after the '# e2e-only' marker were added for later e2e tests and must not change this tool's output.
+  const ci = fs.readFileSync(path.join(root, 'tools/ci-sweeps.txt'), 'utf8').split('# e2e-only')[0].split('\n').filter((l) => l && !l.startsWith('#'));
   const picked = spreadSweeps(sweeps, 5, sweeps.flatMap((s, j) => (ci.includes(s.tileDir) ? [j] : [])));
   const err = TILE_ORDERS.map(() => 0);
   let seams = 0;

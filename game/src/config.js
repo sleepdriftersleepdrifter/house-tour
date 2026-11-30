@@ -32,6 +32,9 @@ export const CONFIG = {
   // Projection material (P4.1): sweeps projected at once (N) per quality preset. Texture units used = N panos + N depth
   // cubes (P4.3) + 1 mesh texture, so N <= 4 keeps it <= 9 of the 16 WebGL2 guarantees. P5.2 owns the preset table.
   projection: { slots: { low: 2, medium: 3, high: 4 } },
+  // Depth cube maps + occlusion (P4.3): face size per preset, depth-pass near plane, RGBA8 packing range, the shader's
+  // visibility bias (biasM + biasPerM x distance) and the depth-cube LRU budget (~4.5 MB per 256² float cube).
+  depth: { size: { low: 128, medium: 256, high: 256 }, near: 0.05, rangeM: 32, biasM: 0.05, biasPerM: 0.02, lruMB: 48 },
   // Sweep selection (P4.2): score = distance + blockedM if the line of sight is blocked + otherFloorM on another floor;
   // a newcomer must beat the active sweep it replaces by hysteresisM; hz = selector rate in the render loop.
   selection: { blockedM: 2.0, otherFloorM: 5.0, hysteresisM: 0.3, nearestExtra: 8, hz: 10, losEpsM: 0.05 },

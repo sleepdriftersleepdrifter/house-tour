@@ -60,5 +60,12 @@
   "P4.2": {
     "maxChangesBetween": 2,
     "n": 4
+  },
+  "P4.3": {
+    "positions": 10,
+    "ssimGainMin": 0.05,
+    "rgba8SsimTol": 0.01,
+    "packTolM": 0.01,
+    "packRangeM": 20
   }
 }

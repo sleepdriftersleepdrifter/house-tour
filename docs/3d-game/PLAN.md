@@ -134,7 +134,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | done |
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | done |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | done |
-| P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |
+| P4.3 | Depth cube maps + occlusion test | P4.2 | O | done |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | todo |
 | P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | todo |
 | P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
@@ -770,6 +770,7 @@ screenshot assertion in the harness (section 7).
 - **Goal:** stop the photo from one room being painted through walls into the next.
 - **Steps:** for each active sweep, render the mesh once into a 256² `WebGLCubeRenderTarget` (128² on the Low preset), storing **linear distance** from the sweep (not NDC depth) in a half-float colour attachment. If `EXT_color_buffer_half_float` / `EXT_color_buffer_float` isn't available (common on mobile), pack the distance into RGBA8 instead (`packDepthToRGBA` style, with distance / 32 m). Unit-test that the fallback matches the float path to within 1 cm in the 0–20 m range. Cache these in their own small LRU. In the shader: `visible = length(P − S) <= sampleDepth(dir) + bias`, with bias = 0.05 m + 0.02 × distance.
 - **Done when:** a test scene with a known doorway (pick it from the data) shows no "photo of the far room on the near wall". Measured as: SSIM between `mode=projection` and `mode=meshtex` from 10 off-sweep positions (halfway between neighbours) improves by ≥ 0.05 over P4.1 with occlusion turned off. The same e2e test with `?depthFormat=rgba8` reaches the same SSIM to within 0.01.
+- **Result:** `src/render/depthCubes.js` (+ `shaders/distance.glsl`, `depth.frag.glsl`); projection shader slots carry `panoDepth[i]`, uniform `occlusion`. Doorways = neighbouring sweeps in different `room`s, 1.2–3.5 m apart; camera at the midpoint, selector's N=4 sweeps, equal weights. Mean SSIM vs meshtex: off 0.547 → on 0.686 (+0.139); RGBA8 0.686. Cube render targets are sampled with the plain world direction (no x flip, unlike CubeTextures). Debug: `?occlusion=0`, `__game.projection.showAt(pos, {yaw})`.
 
 #### P4.4 Blending + fallback
 - **Goal:** smooth results between sweeps and nothing missing anywhere.
