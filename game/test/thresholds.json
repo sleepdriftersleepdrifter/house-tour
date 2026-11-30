@@ -33,5 +33,13 @@
     ],
     "stairTopTolM": 0.15,
     "stairMaxSeconds": 30
+  },
+  "P2.5": {
+    "quatTol": 1e-06,
+    "pitchTolDeg": 2,
+    "pitch45TolDeg": 3,
+    "yawTolDeg": 3,
+    "dragYawTolDeg": 5,
+    "noEventMs": 1000
   }
 }

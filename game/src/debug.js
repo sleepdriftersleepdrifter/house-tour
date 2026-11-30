@@ -23,7 +23,7 @@ export function parseDebug(search = location.search) {
 
 const D2R = Math.PI / 180;
 
-// Installs window.__game. `ctx` = { renderer, camera, scene, render(), player }.
+// Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player }.
 export function installDebug(ctx, dbg) {
   const { camera, renderer } = ctx;
   const euler = { yaw: 0, pitch: 0 };
@@ -55,7 +55,7 @@ export function installDebug(ctx, dbg) {
     }),
     setCamera,
     getPlayer: () => (ctx.player
-      ? { ...ctx.player.getState(), fov: camera.fov }
+      ? { ...ctx.player.getState(), fov: camera.fov, yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }
       : { pos: camera.position.toArray(), yaw: euler.yaw, pitch: euler.pitch, fov: camera.fov }),
     // Real implementation arrives with the sweep manifest (P3.1).
     teleportToSweep: async (i) => { throw new Error(`teleportToSweep(${i}): sweeps not available yet`); },

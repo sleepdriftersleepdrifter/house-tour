@@ -128,7 +128,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | done |
 | P2.3 | Spawn point, respawn, floor-fall guard | P2.2 | S | done |
 | P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | done |
-| P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | todo |
+| P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | done |
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | todo |
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | todo |
 | P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | todo |
@@ -184,7 +184,7 @@ flowchart LR
 
 | Milestone | Reached after | What you get |
 |-----------|---------------|--------------|
-| 🟢 **M1 — Walkable** | P2.5 | Walk around the real house geometry with the blurry baked texture, on desktop and on a phone. |
+| 🟢 **M1 — Walkable** ✅ reached | P2.5 | Walk around the real house geometry with the blurry baked texture, on desktop and on a phone. |
 | 🔵 **M2 — Photoreal** | P4.4 | Panorama photos projected onto the walls as you walk. |
 | 🚀 **M3 — Shipped** | P5.5 | Live on GitHub Pages next to the existing archive, installable on phones. |
 

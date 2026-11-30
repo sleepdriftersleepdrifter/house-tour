@@ -6,7 +6,10 @@ export const CONFIG = {
     mouseSensitivity: 0.0022, // rad per pixel
     touchLookDegPerPx: 0.25,
     joystick: { basePx: 120, knobPx: 52, bottomPx: 24, hitPadPx: 24, deadZone: 0.1, runAt: 0.85 },
+    // Gyro look (P2.5): smoothing = slerp factor per frame; no event within noEventMs of starting -> drag-to-look fallback.
+    gyro: { smoothing: 0.35, noEventMs: 1000, storageKey: 'house-tour.gyro' },
   },
+  ui: { toastMs: 8000 },
   player: {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep

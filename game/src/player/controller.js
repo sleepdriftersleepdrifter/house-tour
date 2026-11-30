@@ -71,7 +71,11 @@ export function createController(camera, mixer) {
         camera.position.set(pos[0], pos[1], pos[2]);
         if (body) { body.set(pos[0], pos[1] - eye, pos[2]); vel.set(0, 0, 0); }
       }
-      if (yawDeg != null) yaw = yawDeg * Math.PI / 180;
+      if (yawDeg != null) {
+        yaw = yawDeg * Math.PI / 180;
+        // Gyro on: face `yaw` by shifting yawOffset (pitch always comes from the gyro).
+        if (mixer.absOrientation) mixer.yawOffset = yaw - _e.setFromQuaternion(mixer.absOrientation, 'YXZ').y;
+      }
       if (pitchDeg != null) pitch = pitchDeg * Math.PI / 180;
       applyRotation();
     },
