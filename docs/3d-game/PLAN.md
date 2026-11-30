@@ -15,6 +15,7 @@
 
 ## Contents
 
+0. [Running this plan with agents (for the human)](#0-running-this-plan-with-agents-for-the-human)
 1. [Status board](#1-status-board)
 2. [What we already have](#2-what-we-already-have)
 3. [System overview](#3-system-overview)
@@ -28,36 +29,99 @@
 
 ---
 
+## 0. Running this plan with agents (for the human)
+
+### 0.1 Session loop
+
+**One task per session.** A fresh session costs far less than one long session that keeps
+re-reading its growing history, and every task is designed to fit in one sitting.
+
+```mermaid
+flowchart LR
+  H[You: start a new session<br/>model from the status board] -->|prompt below| A[Agent reads CLAUDE.md<br/>+ only its task card]
+  A --> W[Implements, runs checks,<br/>looks at screenshots]
+  W -->|green| C[Commits, marks done, pushes<br/>to the integration branch]
+  W -->|stuck| B["Marks blocked (reason), pushes"]
+  C --> H
+  B -->|retry once with the next model up| H
+```
+
+**Prompt for every session** (copy and paste; change nothing but the branch name if you choose another):
+
+> Follow CLAUDE.md. Work on and push to branch `ccr-68ec88f5-h866gy`. Do exactly one task: the next one on the status board.
+
+All sessions must share **one integration branch**. That's how each new session sees the status board
+and code left by the previous one. Use the branch above, or create your own (e.g. `3d-game`) from it
+and put its name in the prompt.
+
+**Your only manual steps:**
+1. Start sessions and pick the model shown in the task's **Model** column.
+2. On `blocked`, start one retry on the next model up (S → S+ → O). If Opus is blocked too, read the reason. It usually needs a decision from you.
+3. At M3 (or whenever you want it live), merge the integration branch into `main` with a PR. GitHub Pages serves `main`, and agents never push to `main`.
+4. *(Optional)* the 5-minute phone check in Appendix A.
+
+### 0.2 Which model to use
+
+The rule: **use the cheapest model that passes the task's acceptance checks, and only escalate when a
+task comes back `blocked`.** The checks catch weak work, so a cheaper model can't silently ship a
+broken task. The worst case is a wasted session, followed by a retry one tier up.
+
+| Tier | Use for | Tasks |
+|------|---------|-------|
+| **S: Sonnet 5.5, medium effort** (default) | Well-specified glue, UI, tests, build config | P0.1, P1.2, P1.3, P2.1, P2.3, P2.4, P3.1, P4.2, P5.1, P5.2, P5.3 |
+| **S+: Sonnet 5.5, high effort** | Fiddly but well-understood: binary decoding, collision, quaternion maths, GL texture uploads, service workers | P0.2, P1.1, P2.2, P2.5, P3.2, P4.5, P5.5 |
+| **O: Opus 5.5, medium effort** | Open-ended graphics debugging where the cause of a bad image has to be reasoned out | P3.3, P4.1, P4.3, P4.4, P5.4 |
+
+- **Haiku isn't recommended.** Every task involves a run → look at screenshot → fix loop in a large
+  codebase, and a failed Haiku session followed by a retry usually costs more than one Sonnet session.
+- **About two-thirds of the tasks are Sonnet-tier**, and only 4 required tasks need Opus. That's the
+  biggest saving compared with running everything on Opus.
+- **Effort matters as much as the model.** Raise it only for the S+ tasks. Medium is enough for the rest.
+
+### 0.3 Keeping token use down
+
+The rules agents follow are in `CLAUDE.md` → *Token economy*. The main ones:
+
+- Read the status board plus **one** task card, not this whole file (~13k tokens).
+- Never list the tile folders (21k files) or open `showcase.js` (4 MB) except for the cited line ranges.
+- Use terse test output (`--reporter=line`, tail of the output) and run only the current task's tests while iterating (`npm run check:quick -- P2.4`). Run the full suite once before committing.
+- Look at 1–2 small screenshots per task, not dozens.
+
+---
+
 ## 1. Status board
 
 Agents update this table in the same commit that finishes a task.
-Status values: `todo` · `in progress` · `done` · `blocked (reason)`
+Status values: `todo` · `in progress` · `done` · `blocked (reason)`. **Next task** = the first `todo`
+row whose **Depends on** tasks are all `done`. Optional rows are skipped unless a human asks for them.
+**Model** is the suggested session model and effort (§0.2): **S** = Sonnet 5.5 medium,
+**S+** = Sonnet 5.5 high, **O** = Opus 5.5 medium.
 
-| ID | Task | Status |
-|----|------|--------|
-| P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | todo |
-| P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | todo |
-| P1.1 | DAM decoder → `house.gltf` | todo |
-| P1.2 | Mesh sanity tests against sweep data | todo |
-| P1.3 | Textured mesh viewer with an orbit camera | todo |
-| P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | todo |
-| P2.2 | Capsule collision, gravity, steps (BVH) | todo |
-| P2.3 | Spawn point, respawn, floor-fall guard | todo |
-| P2.4 | Touch controls: bottom-centre joystick + drag-to-look | todo |
-| P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | todo |
-| P3.1 | Sweep manifest (`sweeps.json`) | todo |
-| P3.2 | Runtime cube-map tile loader + LRU cache | todo |
-| P3.3 | Orientation calibration (automated search) | todo |
-| P4.1 | Single-sweep projection material | todo |
-| P4.2 | Sweep selection (choose the best N each frame) | todo |
-| P4.3 | Depth cube maps + occlusion test | todo |
-| P4.4 | Multi-sweep blending + fallback to mesh texture | todo |
-| P4.5 | Resolution streaming (1k → 2k) + memory budget | todo |
-| P5.1 | HUD: minimap, floor indicator, help overlay | todo |
-| P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | todo |
-| P5.3 | Production build + GitHub Pages deploy at `/play/` | todo |
-| P5.5 | Installable web app: manifest, icons, service worker, install prompt | todo |
-| P5.4 | *(optional)* Offline bake fallback (single high-res atlas) | todo |
+| ID | Task | Depends on | Model | Status |
+|----|------|------------|-------|--------|
+| P0.1 | Scaffold `game/` (Vite + three.js) and `tools/` | — | S | todo |
+| P0.2 | Verification harness (Playwright desktop + mobile projects, screenshots, `npm test`) | P0.1 | S+ | todo |
+| P1.1 | DAM decoder → `house.gltf` (+ shared `coords.mjs`) | P0.2 | S+ | todo |
+| P1.2 | Mesh sanity tests against sweep data | P1.1 | S | todo |
+| P1.3 | Textured mesh viewer with an orbit camera | P1.1 | S | todo |
+| P2.1 | Input layer + desktop controls (pointer-lock look, WASD; no collision) | P1.3 | S | todo |
+| P2.2 | Capsule collision, gravity, steps (BVH) | P2.1, P1.2 | S+ | todo |
+| P2.3 | Spawn point, respawn, floor-fall guard | P2.2 | S | todo |
+| P2.4 | Touch controls: bottom-centre joystick + drag-to-look | P2.1 | S | todo |
+| P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | todo |
+| P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | todo |
+| P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | todo |
+| P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | todo |
+| P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | todo |
+| P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
+| P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |
+| P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | todo |
+| P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | todo |
+| P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
+| P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | todo |
+| P5.3 | Production build into `/play/`, ready for Pages | P5.1, P5.2 | S | todo |
+| P5.5 | Installable web app: manifest, icons, service worker, install prompt | P5.3 | S+ | todo |
+| P5.4 | *(optional)* Offline bake fallback (single high-res atlas) | P4.4 | O | todo |
 
 ```mermaid
 flowchart LR
@@ -67,22 +131,27 @@ flowchart LR
   P11 --> P13[P1.3 Viewer]
   P13 --> P21[P2.1 FPS controls]
   P21 --> P22[P2.2 Collision]
+  P12 --> P22
   P22 --> P23[P2.3 Spawn/guard]
   P21 --> P24[P2.4 Touch joystick]
   P24 --> P25[P2.5 Gyro look]
-  P02 --> P31[P3.1 Manifest]
+  P11 --> P31[P3.1 Manifest]
   P31 --> P32[P3.2 Tile loader]
-  P32 --> P33[P3.3 Orientation calib]
-  P13 --> P33
-  P33 --> P41[P4.1 Single-sweep projection]
+  P13 --> P32
+  P32 --> P33[P3.3 Calibration]
+  P33 --> P41[P4.1 Projection material]
   P41 --> P42[P4.2 Sweep selection]
+  P22 -->|BVH raycasts| P42
   P42 --> P43[P4.3 Occlusion]
   P43 --> P44[P4.4 Blending]
   P44 --> P45[P4.5 Streaming]
-  P23 --> P5[P5.1–P5.3 Polish + deploy]
-  P25 --> P5
-  P45 --> P5
-  P5 --> P55[P5.5 Installable PWA]
+  P23 --> P51[P5.1 HUD]
+  P25 --> P51
+  P45 --> P52[P5.2 Settings/presets]
+  P25 --> P52
+  P51 --> P53[P5.3 Build]
+  P52 --> P53
+  P53 --> P55[P5.5 Installable PWA]
 
   classDef m1 fill:#dff5e1,stroke:#2e7d32;
   classDef m2 fill:#e3f0ff,stroke:#1565c0;
@@ -399,6 +468,8 @@ house-tour/
 ├── tools/                        ← offline pipeline (Node 22, ESM)
 │   ├── package.json
 │   ├── lib/paths.mjs             ← single source of truth for archive paths
+│   ├── lib/coords.mjs            ← Z-up → Y-up for positions + quaternions (used by every tool/test)
+│   ├── out/                      ← reports, gitignored
 │   ├── lib/protobuf-reader.mjs   ← minimal varint/packed reader (no deps)
 │   ├── dam2gltf.mjs
 │   ├── build-manifest.mjs
@@ -406,7 +477,9 @@ house-tour/
 │   └── test/*.test.mjs           ← node:test
 ├── game/                         ← runtime app (Vite + three.js)
 │   ├── package.json
-│   ├── vite.config.js            ← base: './', outDir: '../play'
+│   ├── vite.config.js            ← base: './', outDir: '../play', emptyOutDir: true
+│   ├── vite-plugins/serveArchive.js  ← dev only: serves the archive folders at /
+│   ├── vite-plugins/emitSW.js    ← build: writes play/sw.js with the precache list
 │   ├── index.html
 │   ├── public/data/              ← generated by tools/, committed
 │   │   ├── house.gltf, house.bin
@@ -435,16 +508,23 @@ house-tour/
 │   │   ├── ui/joystick.js        ← DOM/CSS joystick, bottom centre
 │   │   ├── ui/startOverlay.js    ← "Tap to start" + permission + install hint
 │   │   └── pwa/registerSW.js
-│   ├── src/sw.js                 ← service worker (built to play/sw.js)
+│   ├── src/sw.js                 ← service worker source (emitted unhashed as play/sw.js)
 │   └── test/
 │       ├── unit/*.test.js        ← vitest
 │       └── e2e/*.spec.js         ← Playwright (screenshots + metrics)
 └── play/                         ← production build output (P5.3), served by Pages
 ```
 
-Archive files are referenced at runtime through relative URLs (`../cdn-1.matterport.com/…`). That
-works both from Vite's dev server (configure `server.fs.allow: ['..']`) and from GitHub Pages, which
-serves the repo root.
+**How archive URLs resolve.** Runtime code builds every archive URL as
+`new URL('../cdn-1.matterport.com/…', document.baseURI)`. glTF image URIs are `../../cdn-1.matterport.com/…`,
+relative to `data/house.gltf`.
+
+| Where | Page URL | `../cdn-1…` resolves to | Served by |
+|-------|----------|-------------------------|-----------|
+| Pages / `http-server .` | `/<repo>/play/` | `/<repo>/cdn-1…` | the real archive folder |
+| Vite dev | `/` (root of `game/`) | `/cdn-1…` (a `..` above root stops at root) | `serveArchive` plugin (maps `/cdn-1.matterport.com`, `/my.matterport.com` and `/static.matterport.com` to the repo root) |
+
+`server.fs.allow` alone is **not** enough. It only covers `/@fs/` paths, which is why the plugin is needed.
 
 ---
 
@@ -460,12 +540,12 @@ screenshot assertion in the harness (section 7).
 
 #### P0.1 Scaffold
 - **Goal:** empty but runnable `game/` and `tools/` projects.
-- **Outputs:** `game/package.json` (three, three-mesh-bvh, vite, vitest, @playwright/test), `tools/package.json`, `vite.config.js`, a `game/index.html` that renders a spinning cube, and `.gitignore` entries for `node_modules/` and `test-results/`.
+- **Outputs:** `game/package.json` (three, three-mesh-bvh, vite, vitest, `@playwright/test` **pinned to `1.63.0`**, the version pre-installed with Chromium in the cloud environment), `tools/package.json`, `vite.config.js`, `vite-plugins/serveArchive.js`, a `game/index.html` that renders a spinning cube, committed `package-lock.json` files, and `.gitignore` entries for `node_modules/`, `test-results/` and `tools/out/`.
 - **Steps:**
   1. `npm create vite@latest`-style layout by hand (vanilla JS, no framework). Pin exact versions.
-  2. `vite.config.js`: `base: './'`, `build.outDir: '../play'`, `server.fs.allow: ['..']`.
-  3. Add npm scripts: `dev`, `build`, `test` (vitest), `test:e2e` (playwright), `check` (= test + test:e2e).
-- **Done when:** `cd game && npm ci && npm run build` succeeds, and the e2e smoke test sees a non-black canvas.
+  2. `vite.config.js`: `base: './'`, `build.outDir: '../play'`, `build.emptyOutDir: true` (Vite won't empty a folder outside its root without it), plus the `serveArchive` dev plugin (§5).
+  3. Add npm scripts: `dev`, `build`, `test` (vitest), `test:e2e` (playwright, `--reporter=line`), `check` (= test + test:e2e), and `check:quick` (= vitest + playwright, both filtered by the task ID passed as an argument, e.g. `npm run check:quick -- P2.4`). Name each test after its task ID so the filter works.
+- **Done when:** `cd game && npm ci && npm run build` succeeds; the e2e smoke test sees a non-black canvas; in dev, `fetch('../my.matterport.com/api/v2/models/BGMifUnvLxQ/sweeps')` from the page returns 171 sweeps.
 
 #### P0.2 Verification harness
 - **Goal:** let agents *see* the game and assert on it without a human.
@@ -480,6 +560,7 @@ screenshot assertion in the harness (section 7).
   5. Mobile helpers:
      - `touch(page, points[])`: multi-touch start/move/end through CDP `Input.dispatchTouchEvent`. `page.touchscreen` only does taps.
      - `gyro(page, {alpha, beta, gamma}, screenAngle=0)`: dispatches synthetic `deviceorientation` events. A debug param `?gyro=fake` makes `gyro.js` skip the permission step and accept these events.
+     - Emulated "mobile" Chromium still has desktop GPU features. Fallback paths get debug params that force them (`?depthFormat=rgba8`, `?quality=low`) so e2e tests can cover them.
   6. Save every screenshot to `game/test-results/<project>/` (gitignored) so an agent can open them with its image reader.
 - **Done when:** `npm run test:e2e` passes the smoke test on both projects and writes `desktop/smoke.png` and `mobile/smoke.png`.
 
@@ -494,15 +575,15 @@ screenshot assertion in the harness (section 7).
   1. `tools/lib/protobuf-reader.mjs`: varint, zigzag svarint, fixed32 float, length-delimited, packed float / varint / svarint. ~100 lines, no dependencies.
   2. Decode `binary_mesh` → `chunk[]` (simple) and `quantized_chunk[]`. Support both even if the file only uses one, and log which one it uses.
   3. Quantized: `pos = translation + quantization * int`. UVs: `uv = quantization * int` (check against `showcase.js`).
-  4. Convert positions Z-up → Y-up (§4.1). Fix triangle winding if the conversion mirrors anything (it shouldn't: it's a pure rotation).
-  5. Group chunks by `material_name`, one glTF primitive per material. Map each `material_name` to its texture JPG in `texture_jpg_high/` and write the image `uri` as a **relative path into the archive** (don't copy the JPGs). Write the mapping rule you found into §9.2 of this plan.
+  4. Write `tools/lib/coords.mjs` (`mpToThreePos`, `mpToThreeQuat`, §4.1) with unit tests. Convert positions Z-up → Y-up with it. Every later tool and test imports it, so there's only ever one conversion. Fix triangle winding if the conversion mirrors anything (it shouldn't: it's a pure rotation).
+  5. Group chunks by `material_name`, one glTF primitive per material. Map each `material_name` to its texture JPG in `texture_jpg_high/` and write the image `uri` as `../../cdn-1.matterport.com/…`, **relative to the served location** `play/data/house.gltf` (§5). Don't copy the JPGs. Write the mapping rule you found into §9.2 of this plan.
   6. Compute normals. Write the vertex count, triangle count and bounding box to stdout as JSON.
 - **Outputs:** `house.gltf`, `house.bin`, `tools/out/dam-report.json`.
-- **Done when:** `node tools/dam2gltf.mjs` is idempotent (byte-identical output on rerun); the glTF passes `gltf-validator` with 0 errors; the triangle count is within 40k–60k.
+- **Done when:** `node tools/dam2gltf.mjs` is idempotent (byte-identical output on rerun); the glTF passes `gltf-validator` with 0 errors (run it with external-resource checks off, then separately assert in a test that every image URI, resolved against `<repo>/play/data/`, exists on disk); the triangle count is within 40k–60k.
 
 #### P1.2 Mesh sanity tests
 - **Goal:** prove the mesh and the sweep poses share one coordinate frame.
-- **Steps (node:test, using three.js + three-mesh-bvh in Node):**
+- **Steps (node:test, using three.js + three-mesh-bvh in Node; convert raw sweeps with `tools/lib/coords.mjs`):**
   1. Every aligned sweep position lies inside the mesh bounding box (after both are converted).
   2. A downward ray from each aligned sweep hits the mesh within **0.15 m** of that sweep's `floor_position`, for ≥ 90 % of sweeps.
   3. Rays cast in 26 directions from each sweep hit something within 25 m for ≥ 95 % of rays (we're inside a closed house).
@@ -523,12 +604,13 @@ screenshot assertion in the harness (section 7).
   1. `input/mixer.js` exposes `{ move: Vector2, run: number 0..1, consumeLookDelta(): {yaw, pitch}, absOrientation: Quaternion|null, yawOffset }`. Each source writes into it, and the controller only reads from it.
   2. `input/keyboardMouse.js`: pointer lock on canvas click (desktop only), with deltas × sensitivity added to `lookDelta`.
   3. `player/controller.js`: a hand-written velocity integrator (accelerate/damp, walk 1.6 m/s, run 3.2 m/s, eye height from `config.js`, default 1.32 m). Clamp pitch to ±89°. Keep frame-rate-independent `dt`, capped at 50 ms. When `absOrientation` is set, it overrides yaw/pitch integration (used in P2.5).
-- **Done when:** a unit test feeds scripted **intents** into the mixer (move = (0,1) for 1 s at 60 fps) and asserts the displacement is 1.6 ± 0.1 m in the facing direction. A unit test confirms that `move` with yaw = 90° moves along the expected world axis. The `@desktop` e2e test simulates key presses and sees the camera position change.
+- **Done when:** a unit test feeds scripted **intents** into the mixer (move = (0,1) at 60 fps) and asserts the **steady-state speed** (measured over 1 s, after a 0.5 s ramp-up) is 1.6 ± 0.05 m/s in the facing direction, and 3.2 ± 0.1 m/s with `run = 1`. A unit test confirms that `move` with yaw = 90° moves along the expected world axis. The `@desktop` e2e test simulates key presses and sees the camera position change.
 
 #### P2.2 Collision
 - **Goal:** no walking through walls; gravity works; stairs work.
 - **Steps:** build a `MeshBVH` over the merged geometry. Do a capsule-vs-BVH sweep (follow the three-mesh-bvh "character movement" example): radius 0.25 m, height 1.5 m, step-up 0.30 m, gravity 9.8 m/s², max slope 50°. Run sub-steps if the move per frame exceeds the radius.
-- **Done when:** unit tests confirm (a) walking into a known wall for 3 s ends no further than 0.3 m from the wall; (b) the player standing at sweep 0's floor point stays put for 5 s; (c) a scripted walk up the staircase changes `floor_index` from 0 to 1. **Find the staircase from the data**: neighbouring sweeps with different `floor_index`. Record the sweep pair used in the test file.
+- **Player floor index:** 0 if the feet are below the midpoint between the floor heights (y < 1.46 m in three.js coordinates), otherwise 1. Put this in `config.js` as the floor heights `[0, 2.92]`.
+- **Done when:** unit tests confirm (a) walking into a known wall for 3 s ends no further than 0.3 m from the wall; (b) the player standing at sweep 0's floor point stays put for 5 s; (c) a scripted walk up the staircase changes the player's floor index from 0 to 1. **Find the staircase from the data**: neighbouring sweeps with different `floor_index`. Record the sweep pair used in the test file.
 
 #### P2.3 Spawn and guards
 - **Steps:** spawn at sweep 0's `floor_position` facing its yaw. If the player falls 3 m below the lowest floor, teleport them to the nearest sweep. `R` key = return to the nearest sweep.
@@ -543,7 +625,7 @@ screenshot assertion in the harness (section 7).
   4. Pointer lock isn't requested on touch devices. A "Tap to start" overlay (`ui/startOverlay.js`) starts the game. P2.5 adds the gyro permission request to that same tap.
 - **Done when (`@mobile` e2e):**
   - In portrait and landscape screenshots, the joystick's centre is within 2 px of the horizontal centre and its bottom edge is ≥ 16 px above the viewport bottom. Saved as `mobile/p2.4-portrait.png` and `mobile/p2.4-landscape.png`.
-  - Holding the knob at the top edge for 1 s moves the player 3.2 ± 0.3 m forward (run). Holding it at half deflection moves them about 1.6 m.
+  - Holding the knob at the top edge gives a steady-state forward speed of 3.2 ± 0.2 m/s (run). Half deflection gives 1.6 ± 0.2 m/s. Measure after a 0.5 s ramp-up, as in P2.1.
   - Dragging 200 px horizontally outside the joystick changes yaw by 50 ± 5°.
   - Two simultaneous touches (joystick + look) both take effect in the same second.
   - The page doesn't scroll or zoom (`window.scrollY === 0` and `visualViewport.scale === 1` after the gestures).
@@ -589,27 +671,29 @@ screenshot assertion in the harness (section 7).
   4. A `tools/stitch-debug.mjs` script (using sharp) writes stitched faces / an equirectangular PNG for one sweep, **for debugging only**.
 - **Done when:** unit tests check LRU eviction order and the byte accounting. An e2e test loads 10 sweeps in sequence, asserts `stats().textureBytes ≤ budget`, and `mode=skybox&sweep=0` renders a screenshot with `nonBlackRatio > 0.95`.
 
-#### P3.3 Orientation calibration (automated)
-- **Goal:** find, by search rather than guesswork, the transform from a world direction to a cube-map lookup direction.
+#### P3.3 Tile order + orientation calibration (automated)
+- **Goal:** find, by search rather than guesswork, (a) how the 512 px tiles assemble into each face and (b) the transform from a world direction to a cube-map lookup direction.
 - **Why automated:** the baked mesh texture (P1.3) is already correct in world space. The correct
-  projection convention is whichever one makes `mode=projection` look most like `mode=meshtex`.
+  projection convention is whichever one makes the projection look most like `mode=meshtex`.
 - **Steps:**
-  1. Candidate set: the 6 face permutations implied by Matterport's face order (try face0 = +Y up and face5 = −Y down first), × 4 yaw rotations about Y, × mirror on/off for X, × quaternion vs inverse-quaternion. That's 48–192 candidates in total.
-  2. For 5 well-spread sweeps × 4 yaws, render `mode=projection&sweep=i` (single sweep, no occlusion) and `mode=meshtex` from the sweep position at 320×240. Score each candidate by mean SSIM.
-  3. Write the winner to `calibration.json` with its score and the runner-up's score.
-- **Done when:** the winner's mean SSIM is ≥ 0.15 above the runner-up's and ≥ 0.5 absolute. Save side-by-side images of winner vs meshtex in `test-results/calibration/`. If the gap is smaller, record the result as **blocked** with the scores. Don't guess.
+  1. **Tile order within a face (Node + sharp, no GPU):** for 5 sweeps, assemble every 2k face under the 8 options (x/y vs y/x × flip x × flip y). Score each by the colour discontinuity along internal tile seams (lower is better). Store the winner in `calibration.json` as `tileOrder`. Done when the winner's seam error is ≤ 0.5 × the runner-up's.
+  2. **Prototype projection material:** create `render/projectionMaterial.js` v0. It takes one sweep, does no occlusion, and exposes the convention as uniforms (a `mat3` cube rotation, an X-mirror flag, quaternion vs inverse), so switching candidates never recompiles the shader. Wire it to `mode=projection`. P4.1 hardens this same file later.
+  3. **Candidates:** the 24 rotations of a cube (this covers both "which tile face is up" and yaw), × X-mirror on/off, × quaternion vs inverse quaternion = **96**. Try Matterport's apparent order first (face0 = up, face5 = down; see the `x *= -1.0` in `showcase.js` ~125946).
+  4. **Scoring:** use one page session; don't reload per candidate. For 5 well-spread sweeps × 4 yaws, render meshtex once and each candidate's projection into a 320×240 render target. Read the pixels back with `readRenderTargetPixels` and score by mean SSIM, computed in the page or in Node from the returned arrays.
+  5. Write the winner to `calibration.json` with its score and the runner-up's score.
+- **Done when:** the tile-order criterion above passes; the winner's mean SSIM is ≥ 0.15 above the runner-up's and ≥ 0.5 absolute; side-by-side PNGs of winner vs meshtex are saved in `test-results/calibration/`. If the gap is smaller, record the result as **blocked** with the scores. Don't guess.
 
 ---
 
 ### Phase 4 — Photoreal (🔵 M2)
 
 #### P4.1 Single-sweep projection material
-- **Goal:** a `ShaderMaterial` that projects one sweep onto the mesh. Port the idea of Matterport's shader (`showcase.js` ~125946/125948), not its code.
-- **Uniforms:** `panoMap[0]`, `panoPos[0]`, `panoMat[0]` (world → sweep-local, including calibration), `meshMap`.
+- **Goal:** turn the P3.3 prototype into the production `ShaderMaterial`. Bake the calibration in as constants, arrange the uniforms as arrays sized by the preset's N (ready for P4.2–P4.4), and move the GLSL to `render/shaders/`. Port the idea of Matterport's shader (`showcase.js` ~125946/125948), not its code.
+- **Uniforms:** `panoMap[N]`, `panoPos[N]`, `panoMat[N]` (world → sweep-local, including calibration), `meshMap`. Texture units: N panos + N depth cubes + 1 ≤ 9, well inside the 16 that WebGL2 guarantees on every device.
 - **Done when:** from each of the 5 calibration sweeps, `mode=projection` vs `mode=skybox` (the raw panorama at the same pose) has SSIM ≥ 0.85. This proves the projection is exact at the sweep centre.
 
 #### P4.2 Sweep selection
-- **Goal:** each frame, choose up to **N = 4** active sweeps for the player's position.
+- **Goal:** each frame, choose up to **N** active sweeps for the player's position. N comes from the quality preset (4 / 3 / 2, §4.5). Running the selector at 10 Hz instead of every frame is fine.
 - **Score** (lower is better): `distance + 2.0 m × (blocked line of sight) + 5.0 m × (different floor)`. Check line of sight with a BVH raycast from the sweep to the player's eye. Only consider the nearest sweep's neighbours and their neighbours, plus the 8 nearest by distance (cheap).
 - **Hysteresis:** a new sweep replaces an active one only if its score is better by ≥ 0.3 m, so the selection doesn't flicker.
 - **Done when:** unit tests confirm (a) standing exactly on sweep k makes k rank #1; (b) walking a straight line between two sweeps causes ≤ 2 changes to the active set; (c) a sweep on the other side of a wall is never #1.
@@ -617,7 +701,7 @@ screenshot assertion in the harness (section 7).
 #### P4.3 Depth cube maps + occlusion
 - **Goal:** stop the photo from one room being painted through walls into the next.
 - **Steps:** for each active sweep, render the mesh once into a 256² `WebGLCubeRenderTarget` (128² on the Low preset), storing **linear distance** from the sweep (not NDC depth) in a half-float colour attachment. If `EXT_color_buffer_half_float` / `EXT_color_buffer_float` isn't available (common on mobile), pack the distance into RGBA8 instead (`packDepthToRGBA` style, with distance / 32 m). Unit-test that the fallback matches the float path to within 1 cm in the 0–20 m range. Cache these in their own small LRU. In the shader: `visible = length(P − S) <= sampleDepth(dir) + bias`, with bias = 0.05 m + 0.02 × distance.
-- **Done when:** a test scene with a known doorway (pick it from the data) shows no "photo of the far room on the near wall". Measured as: SSIM between `mode=projection` and `mode=meshtex` from 10 off-sweep positions (halfway between neighbours) improves by ≥ 0.05 over P4.1 with occlusion turned off.
+- **Done when:** a test scene with a known doorway (pick it from the data) shows no "photo of the far room on the near wall". Measured as: SSIM between `mode=projection` and `mode=meshtex` from 10 off-sweep positions (halfway between neighbours) improves by ≥ 0.05 over P4.1 with occlusion turned off. The same e2e test with `?depthFormat=rgba8` reaches the same SSIM to within 0.01.
 
 #### P4.4 Blending + fallback
 - **Goal:** smooth results between sweeps and nothing missing anywhere.
@@ -638,7 +722,7 @@ screenshot assertion in the harness (section 7).
 |----|------|-----------|
 | P5.1 | HUD: top-down minimap (floor-sliced mesh outline + sweep dots + player arrow), current floor, help text that depends on the device: desktop "click to play / WASD / Shift / R / Esc", touch "joystick to walk / turn phone or drag to look". On phones, the minimap collapses to a small button so it doesn't cover the view, and nothing overlaps the joystick | e2e on both projects: the HUD shows up in screenshots; the minimap arrow moves with the player; `@mobile`: no HUD element's bounding box intersects the joystick's |
 | P5.2 | Settings panel (look sensitivity for mouse / touch, FOV 60–100, eye height 1.32/1.6, gyro on/off + smoothing, quality Low/Med/High → budget + N) saved in `localStorage` (try/catch). **Automatic preset:** touch device or `deviceMemory ≤ 4` → Low. iPad / no dedicated GPU (`WEBGL_debug_renderer_info` hint) → Medium. Otherwise High. A `?quality=` param overrides it | unit: settings round-trip and preset detection for a table of fake user agents / GPU strings; e2e: changing FOV changes the projection matrix; `@mobile` starts on Low |
-| P5.3 | `npm run build` → `/play/`. Add a "▶ Walk around in 3D" link on the existing redirect page or in the README. Pages serves the repo root over HTTPS, which the gyro and service worker require | `play/index.html` loads from a static server rooted at the repo (`npx http-server .`) with no 404s in the console, on both projects |
+| P5.3 | `npm run build` → `/play/` (commit the build output; Pages has no build step). Add a "▶ Walk around in 3D" link to the README. Leave the root `index.html` redirect alone, since it redirects instantly and a link there would never be seen. Going live is a **human** step: merge the integration branch into `main` (§0.1). Pages serves the repo root over HTTPS, which the gyro and service worker require | `play/index.html` loads from a static server rooted at the repo (`npx http-server .`) with no 404s in the console, on both projects; the `play/` folder is < 20 MB |
 | P5.5 | **Installable web app** (card below) | see card |
 | P5.4 | *(optional)* `tools/bake-atlas.mjs`: render the projection into a new 8k texture atlas over the mesh UVs, offline, using headless Chromium. Provide a `?quality=baked` mode for weak GPUs and older phones | SSIM of baked vs live projection at 10 sweeps ≥ 0.8 |
 
@@ -649,7 +733,8 @@ screenshot assertion in the harness (section 7).
   2. **`manifest.webmanifest`:** `name` "8800 Blue Lick — Walkthrough", `short_name` "Blue Lick", `start_url: "./"`, `scope: "./"`, `display: "fullscreen"` with `display_override: ["fullscreen", "standalone"]`, `orientation: "any"`, `background_color` / `theme_color` (dark), plus all icons with `purpose`. Link it from `index.html`.
   3. **iOS tags** (iOS ignores parts of the manifest): `<link rel="apple-touch-icon">`, `<meta name="apple-mobile-web-app-capable" content="yes">`, `<meta name="mobile-web-app-capable" content="yes">`, `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`, `<meta name="apple-mobile-web-app-title" content="Blue Lick">`, `theme-color`.
   4. **Service worker (`src/sw.js`, hand-written, no Workbox needed):**
-     - *Precache* the app shell: the built JS/CSS/HTML (the Vite build writes a hashed file list the SW imports), `house.gltf`/`.bin`, `sweeps.json`, `calibration.json`, the icons and the low-res mesh textures. That's about 10 MB.
+     - *Emitting:* the `vite-plugins/emitSW.js` plugin uses the `generateBundle` hook to write `play/sw.js` **unhashed**, with the list of hashed bundle files and a build version injected. Register it only in production builds (`import.meta.env.PROD`). Never register it in dev, where a stale SW would mask code changes.
+     - *Precache* the app shell: the built JS/CSS/HTML, `house.gltf`/`.bin`, `sweeps.json`, `calibration.json`, the icons and the low-res mesh textures. That's about 10 MB.
      - *Runtime cache* (cache-first) for panorama tiles and high-res mesh textures under `../cdn-1.matterport.com/`, capped at a **number of entries** (about 3000 tiles, roughly 150 MB) with oldest-first eviction. A SW controls requests from its pages even when the URL is outside its scope, so the tile cache works from `/play/`.
      - **Never** precache all the panoramas (811 MB).
      - Versioned cache names. On `activate`, delete old caches. `skipWaiting` only after the user taps "Update available → Reload".
@@ -694,8 +779,13 @@ flowchart LR
 | `normals` | Normals as RGB | Debugging geometry |
 | `weights` | Per-fragment sweep weights, false-coloured | Debugging blending |
 
-**Extra URL params for input testing:** `?gyro=fake` (no permission step; accept synthetic events),
-`?input=touch|desktop` (force the input mode regardless of device), `?quality=low|medium|high`.
+**Extra URL params for input and fallback testing:** `?gyro=fake` (no permission step; accept synthetic events),
+`?input=touch|desktop` (force the input mode regardless of device), `?quality=low|medium|high`,
+`?depthFormat=rgba8` (force the mobile depth fallback).
+
+**Commands:** while iterating, `npm run check:quick -- <taskId>` runs only that task's tests. Before
+committing, `npm run check` runs everything. Both use `--reporter=line`. Pipe long output through
+`tail -40` rather than reading it all.
 
 **Rules**
 - Untagged e2e tests run on **both** the `desktop` and `mobile` projects. A feature that touches input, HUD or layout isn't done until it passes on both.
@@ -720,6 +810,9 @@ flowchart LR
 | Cache fills phone storage | `QuotaExceededError` | Entry cap on the tile cache. Catch quota errors and clear the tile cache (never the shell) |
 | Projection smears far from sweeps | Visible stretching in big rooms | Raise weight falloff; lower eye height towards 1.32 m; P5.4 baked mode |
 | Repo size | Generated data > 20 MB | Never copy archive images; reference them by URL. KTX2 only if it replaces something |
+| GitHub Pages site limit (1 GB published) | The archive is already ~0.8 GB | The game adds < 20 MB (checked in P5.3). Never duplicate the tiles |
+| Parallel sessions on one branch collide | Push rejected, conflicts on the status board | One session at a time (§0.1). If a push is rejected, `git pull --rebase`, re-run the checks, push again |
+| A cheaper model ships subtly wrong work | Later tasks fail on earlier output | Acceptance checks are the guard. The later task marks itself `blocked` naming the earlier task, and that task is redone one model tier up |
 
 ---
 
