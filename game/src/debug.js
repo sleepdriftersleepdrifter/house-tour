@@ -28,10 +28,13 @@ export function installDebug(ctx, dbg) {
   const { camera, renderer } = ctx;
   const euler = { yaw: 0, pitch: 0 };
   const setCamera = ({ pos, yaw, pitch, fov } = {}) => {
-    if (pos) camera.position.set(pos[0], pos[1], pos[2]);
     if (yaw != null) euler.yaw = yaw;
     if (pitch != null) euler.pitch = pitch;
-    camera.rotation.set(euler.pitch * D2R, euler.yaw * D2R, 0, 'YXZ');
+    if (ctx.player) ctx.player.setPose({ pos, yawDeg: yaw, pitchDeg: pitch });
+    else {
+      if (pos) camera.position.set(pos[0], pos[1], pos[2]);
+      camera.rotation.set(euler.pitch * D2R, euler.yaw * D2R, 0, 'YXZ');
+    }
     if (fov != null) { camera.fov = fov; camera.updateProjectionMatrix(); }
     ctx.render();
   };
@@ -51,12 +54,9 @@ export function installDebug(ctx, dbg) {
       geometries: renderer.info.memory.geometries,
     }),
     setCamera,
-    getPlayer: () => ({
-      pos: camera.position.toArray(),
-      yaw: euler.yaw,
-      pitch: euler.pitch,
-      fov: camera.fov,
-    }),
+    getPlayer: () => (ctx.player
+      ? { ...ctx.player.getState(), fov: camera.fov }
+      : { pos: camera.position.toArray(), yaw: euler.yaw, pitch: euler.pitch, fov: camera.fov }),
     // Real implementation arrives with the sweep manifest (P3.1).
     teleportToSweep: async (i) => { throw new Error(`teleportToSweep(${i}): sweeps not available yet`); },
   };
