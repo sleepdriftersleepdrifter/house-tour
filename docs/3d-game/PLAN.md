@@ -601,7 +601,7 @@ screenshot assertion in the harness (section 7).
 - **Result (P0.3):** `ci.yml`, `check:ci` (vitest + all Playwright projects, including `mobile-landscape`, `--grep-invert @slow`) and `tools/ci-sweeps.txt` are in. Learned along the way:
   - Tiles live at `cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/<sweep_uuid_no_dashes>/`. The `~` is a literal folder name, and the `.dam`, `*_texture_jpg_*` and `pan/low` folders sit beside it. The sparse-checkout patterns depend on this layout.
   - The sweeps JSON is a bare array of objects keyed `sweep_uuid` (dashed), not `{sweeps: [...]}`.
-  - `tools/ci-sweeps.txt` holds the first 5 aligned sweeps as **placeholders**. P3.3 must replace them with the real calibration sweeps, and any task whose e2e tests visit a sweep must append it (one dash-less uuid per line).
+  - `tools/ci-sweeps.txt` holds the first 5 aligned sweeps as **placeholders**. P3.3 must replace them with the real calibration sweeps, and any task whose e2e tests visit a sweep must append it (P3.2 added sweeps 0–10, 20, 21) (one dash-less uuid per line).
   - Not verified before the PR opened: the first green `ci` run (< 10 min) and the red-on-failure check. Whoever merges should confirm the first run, and if the sparse checkout misses a file, fix the patterns in `ci.yml`.
 - **Note:** if the push of `.github/workflows/` is refused for lack of permission, still open the PR without it, put the file content in the PR description, and set the status to `blocked (needs human to commit workflow file)`.
 
