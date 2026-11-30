@@ -49,7 +49,8 @@ if (!dbg.freeze) {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(...CONFIG.viewer.startTarget);
   controls.update();
-  renderer.setAnimationLoop(() => { controls.update(); render(); });
+  // Render on demand: a continuous loop starves software-GL environments (CI) for no benefit.
+  controls.addEventListener('change', render);
 }
 
 loadHouse().then(() => {
