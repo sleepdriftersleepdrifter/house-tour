@@ -4,7 +4,8 @@ export const CONFIG = {
   viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: { mouseSensitivity: 0.0022 }, // rad per pixel
   player: {
-    // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase). Real spawn logic: P2.3.
+    // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
+    spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep
     startPos: [0.06, 1.33, 3.52], walkSpeed: 1.6, runSpeed: 3.2, accel: 10, maxDt: 0.05, maxPitchDeg: 89,
     // Collision (P2.2). Capsule from the feet up; the camera sits camera.eyeHeight above the feet.
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
