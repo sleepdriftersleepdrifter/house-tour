@@ -13,6 +13,14 @@ Work on the branch your session was given (it starts from `main`). Never push to
 2. Read **only** PLAN.md §1 (status board): `sed -n '/^## 1. Status board/,/^```mermaid/p' docs/3d-game/PLAN.md`.
    The next task is the first `todo` row whose **Depends on** tasks are all `done`, unless the human named a
    task. Skip *(optional)* rows. If nothing is eligible, report that and stop.
+   **Model gate (do this before any other work on the task).** Look up the task's **Model** column
+   (PLAN §0.2: **S** = `claude-sonnet-5-5` medium, **S+** = `claude-sonnet-5-5` high,
+   **O** = `claude-opus-5-5` medium). Then call `get_session` (claude-code-remote MCP, no `session_id`) and
+   compare `session_context.model` / `external_metadata.last_served_model` and `session_context.effort_level`
+   to that tier. If either differs, **stop immediately**: make no edits, and tell the human which task, the
+   required tier, and what the session is actually running. Never continue on a "close enough" model.
+   A retry of a `blocked` task runs one tier up (S → S+ → O). If the human named the task, still use its
+   Model column. Work that isn't a PLAN task (docs, CLAUDE.md, PR fixes) uses S.
 3. Read only that task's card (`grep -n '^#### P2.4' docs/3d-game/PLAN.md`, then read from that line to
    the next `####`) plus the § sections the card cites. P5.1–P5.4 have no `####` card. Their card is
    their row in the Phase 5 table (`grep -n '^| P5.2' docs/3d-game/PLAN.md`). Don't read the whole plan.
