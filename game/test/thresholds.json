@@ -3,7 +3,9 @@
     "triangles": {
       "min": 100000,
       "max": 130000
-    }
+    },
+    "seamRatioMax": 0.5,
+    "seamErrorMax": 30
   },
   "P1.2": {
     "sweeps": 163,
@@ -45,5 +47,11 @@
   "P3.2": {
     "nonBlackMin": 0.95,
     "sequence": 10
+  },
+  "P3.3": {
+    "seamRatioMax": 0.5,
+    "ssimMin": 0.5,
+    "ssimGapMin": 0.15,
+    "projectionNonBlackMin": 0.9
   }
 }

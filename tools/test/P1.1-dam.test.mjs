@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
 import { Reader } from '../lib/protobuf-reader.mjs';
 import { mpToThreePos, mpToThreeQuat } from '../lib/coords.mjs';
+import { uvContinuity } from '../lib/uv-continuity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const data = path.join(root, 'game/public/data');
@@ -51,9 +52,10 @@ test('glTF validates with 0 errors; every image URI exists (relative to play/dat
   assert.deepEqual(errs, []);
   const j = JSON.parse(gltf);
   assert.ok(j.images.length > 0);
-  for (const im of j.images) {
-    const p = path.resolve(root, 'play/data', decodeURI(im.uri));
-    assert.ok(fs.existsSync(p), 'missing ' + im.uri);
+  const uris = [...j.images.map((im) => im.uri), ...j.materials.flatMap((m) => Object.values(m.extras.atlas).flat().map((t) => t.uri))];
+  for (const uri of uris) {
+    const p = path.resolve(root, 'play/data', decodeURI(uri));
+    assert.ok(fs.existsSync(p), 'missing ' + uri);
   }
 });
 
@@ -62,4 +64,15 @@ test('triangle count within thresholds.json range', () => {
   const j = JSON.parse(fs.readFileSync(path.join(data, 'house.gltf')));
   const tris = j.meshes[0].primitives.reduce((n, p) => n + j.accessors[p.indices].count / 3, 0);
   assert.ok(tris >= t.min && tris <= t.max, `triangles ${tris} not in ${t.min}-${t.max}`);
+});
+
+// Colours must agree across texture seams: the assembled atlas with V as written beats V mirrored by a wide margin.
+test('P1.1 texture atlas + V orientation: seam colour error <= ratio x the V-mirrored error', async () => {
+  const t = JSON.parse(fs.readFileSync(path.join(root, 'game/test/thresholds.json')))['P1.1'];
+  const f = path.join(data, 'house.gltf');
+  const ok = await uvContinuity(f, { root, level: '1k' });
+  const mirrored = await uvContinuity(f, { root, level: '1k', flipV: true });
+  console.log(`seam colour error ${ok.meanDiff.toFixed(1)} vs V-mirrored ${mirrored.meanDiff.toFixed(1)} (${ok.seams} seams)`);
+  assert.ok(ok.meanDiff <= t.seamRatioMax * mirrored.meanDiff, `${ok.meanDiff} vs ${mirrored.meanDiff}`);
+  assert.ok(ok.meanDiff <= t.seamErrorMax, `seam error ${ok.meanDiff}`);
 });
