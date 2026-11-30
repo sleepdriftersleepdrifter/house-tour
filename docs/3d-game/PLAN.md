@@ -197,8 +197,8 @@ Everything needed is already in the repo. No modelling and no new downloads.
 | Asset | Path (under `cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/`) | Notes |
 |-------|------|-------|
 | Mesh | `da1a5ccd99d044f586788232864f0004_50k.dam` | 3.9 MB, **115,743 triangles** (measured by P1.1; the `50k` in the name is misleading), protobuf. Schema below. |
-| Mesh textures (high) | `…_50k_texture_jpg_high/*.jpg` | 260 files, baked onto the mesh UVs. Blurry but correct in world space. |
-| Mesh textures (low) | `…_50k_texture_jpg_low/*.jpg` | 26 files. |
+| Mesh textures (high) | `…_50k_texture_jpg_high/*.jpg` | 260 files = 13 materials × 20 tiles of 512 px: a tile pyramid per atlas (1024 px 2×2, 2048 px 4×4). See §9.2. |
+| Mesh textures (low) | `…_50k_texture_jpg_low/*.jpg` | 26 files = 13 materials × the whole atlas at 256 px (`<name>.jpg`) and 512 px (`<name>.1.jpg`). |
 | Panorama tiles | `tiles/<sweepUuidNoDashes>/{512,1k,2k}_face{0-5}_{x}_{y}.jpg` | 171 sweeps × 126 tiles. A 512 px tile grid: 1×1 at 512, 2×2 at 1k, 4×4 at 2k. |
 | Sweep poses | `my.matterport.com/api/v2/models/BGMifUnvLxQ/sweeps` | JSON array of 171 entries: `position`, `floor_position`, `rotation` (quaternion), `floor_index`, `neighbors`, `alignment_type`. |
 | Reference code | `static.matterport.com/showcase/3.1.10.4-0-ga56ce8cdd/js/showcase.js` | Matterport's own decoder and shaders. Line numbers below. |
@@ -343,7 +343,9 @@ flowchart LR
 
 The cube **face order and orientation** of the tiles (which face is up, which is front, and whether
 any axis is mirrored; note the `x *= -1.0` in Matterport's shader) is **not hand-derived**. Task
-**P3.3** finds it automatically and saves it to `calibration.json`.
+**P3.3** finds it automatically and saves it to `calibration.json`. Result: tile face → GL face map
+`[+Y, +Z, +X, −Z, −X, −Y]` (Matterport's `mapFaceToCubemapFace`), and lookup
+`d = R_y(−90°) · inverse(sweep quat) · (p − sweepPos)`, then `d.x = −d.x` (`projection.winner` in `calibration.json`).
 
 ### 4.2 Projection mapping (the core trick)
 
@@ -711,7 +713,7 @@ screenshot assertion in the harness (section 7).
 - **Goal:** `await tileLoader.get(sweepIndex, '1k' | '2k') → THREE.CubeTexture`, built on the GPU from tiles.
 - **Steps:**
   1. Allocate an empty cube texture of the target size. Fetch tiles with `createImageBitmap` and upload each into its face region with `texSubImage2D` (or render each tile into a `WebGLCubeRenderTarget` face). No CPU-side stitching.
-  2. Map face index → three.js cube face using `calibration.json` (P3.3). Until that file exists, use the identity mapping.
+  2. Map face index → three.js cube face using `calibration.json` (P3.3): `faceMap` and `tileOrder` (done in P3.3).
   3. LRU cache keyed by `(sweep, res)` with a byte budget (default 225 MB, §4.5). Call `dispose()` on eviction. Deduplicate concurrent requests. Use `AbortController` for requests the selector no longer needs.
   4. A `tools/stitch-debug.mjs` script (using sharp) writes stitched faces / an equirectangular PNG for one sweep, **for debugging only**.
 - **Done when:** unit tests check LRU eviction order and the byte accounting. An e2e test loads 10 sweeps in sequence, asserts `stats().textureBytes ≤ budget`, and `mode=skybox&sweep=0` renders a screenshot with `nonBlackRatio > 0.95`.
@@ -736,6 +738,9 @@ screenshot assertion in the harness (section 7).
   DAM UVs need V flipped for glTF. house.gltf now points at the whole 512 px atlas in `_texture_jpg_low/<name>.1.jpg`
   and lists the tiles in material `extras.atlas`; `render/meshAtlas.js` assembles 2k (desktop) / 1k (phones) at runtime.
   Before the fix every candidate scored 0.07–0.23.
+- **For P5.2:** the mesh atlases count toward GPU memory too. Desktop 2k ≈ 13 × 16 MB (+ mips). Phones keep the
+  512 px atlases (≈ 13 × 1 MB) so the Low preset's ~75 MB panorama budget holds; a 1k mesh level (13 × 4 MB) exists if
+  the preset table makes room for it.
 
 ---
 
@@ -912,16 +917,23 @@ message chunk_quantized {
 The file starts `0a de 8c 01 0a d2 71 …`: field 1 (`chunk`, simple), so expect `chunk_simple`.
 
 ### 9.2 Material → texture mapping
-*Filled in by P1.1.* Each chunk's `material_name` is already a file name (`<prefix>_NNN.jpg`, NNN = 000…012, 13 materials).
-The glTF image URI is `../../<archive>/<prefix>_texture_jpg_high/<material_name>`, and all 13 files exist. Each file is
-512×512. The `.N.jpg` siblings (`_000.1.jpg` … `_000.19.jpg`, 20 per material) are not referenced by the mesh; likely
-alternate tiles/levels (not investigated). Mesh facts: 115,743 triangles (not ~50k as the file name suggests); UVs unquantized floats.
-(Old stub text:) (e.g. `material_name` "…_000" → `texture_jpg_high/…_50k_000.jpg`; the `.N.jpg` files
-are likely sub-tiles or mip levels. Document what they turn out to be).
+*P1.1, corrected in P3.3.* Each chunk's `material_name` is a file name (`<prefix>_NNN.jpg`, NNN = 000…012, 13 materials).
+In `texture_jpg_high/`, that file is **not the whole texture**: it is tile 0 of a 512 px tile pyramid for the material's
+atlas. Suffixes `''`, `.1`, `.2`, `.3` = the 1024 px level (2 × 2 tiles); `.4` … `.19` = the 2048 px level (4 × 4 tiles).
+Both levels are column-major: tile k sits at column ⌊k / n⌋, row k mod n. (Found by matching every tile against the whole
+atlas in `texture_jpg_low/`: errors 1.5–7.6 / 255 vs ~50 for unrelated images.) `texture_jpg_low/<name>.jpg` and
+`<name>.1.jpg` are the whole atlas at 256 and 512 px.
+DAM UVs have V up from the bottom (Matterport loads textures with three.js' default `flipY`), so `dam2gltf` writes
+`1 − v`. Check: `tools/lib/uv-continuity.mjs` (texture-seam colour error 24.7 vs 63.4 with V mirrored).
+`house.gltf` images point at `../../<archive>/<prefix>_texture_jpg_low/<name>.1.jpg` (correct on its own), and each
+material's `extras.atlas` lists the `1k` / `2k` tiles; `game/src/render/meshAtlas.js` assembles them at runtime
+(desktop 2k ≈ 13 × 16 MB GPU; phones keep the 512 px atlases ≈ 13 × 1 MB, `CONFIG.meshTexture`).
+Mesh facts: 115,743 triangles (not ~50k as the file name suggests); UVs unquantized floats; only simple chunks.
 
 ### 9.3 Tile naming
 `tiles/<sweepUuidNoDashes>/<res>_face<f>_<x>_<y>.jpg`, with `res ∈ {512, 1k, 2k}` and 512 px tiles.
-`face ∈ 0..5`. The mapping to ±X/±Y/±Z is decided by P3.3 and stored in `calibration.json`.
+`face ∈ 0..5`. The mapping to ±X/±Y/±Z is decided by P3.3 and stored in `calibration.json` (`faceMap`). Within a face,
+tile `x` is the column and `y` the row, no flips (`tileOrder`, seam ratio 0.156).
 
 ### 9.4 Glossary
 - **Sweep**: one scanner position, which gives one 360° panorama.

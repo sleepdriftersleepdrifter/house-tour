@@ -1,9 +1,10 @@
 // All tunables live here.
 export const CONFIG = {
   debug: { defaultWidth: 0, defaultHeight: 0 },
-  // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: 2k = 13 × 16 MB on the GPU,
-  // 1k = 13 × 4 MB (phones / quality=low, within the Low preset's texture budget).
-  meshTexture: { desktop: '2k', mobile: '1k' },
+  // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: '2k' = 13 × 16 MB on the GPU,
+  // '1k' = 13 × 4 MB. null = keep the glTF's own 512 px whole atlases (13 × 1 MB): phones / quality=low, so the mesh
+  // stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the final preset table).
+  meshTexture: { desktop: '2k', mobile: null },
   viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: {
     mouseSensitivity: 0.0022, // rad per pixel

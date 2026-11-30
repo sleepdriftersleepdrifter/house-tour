@@ -67,10 +67,10 @@ async function loadHouse() {
     o.material = mats.get(src);
     o.userData.meshtex = o.material;
   });
-  // Full-resolution texture atlases (P1.1): 1k on phones / quality=low, 2k otherwise.
+  // Full-resolution texture atlases (P1.1) on desktop; phones / quality=low keep the glTF's 512 px atlases (CONFIG).
   const level = dbg.quality === 'low' || matchMedia('(pointer: coarse)').matches ? CONFIG.meshTexture.mobile : CONFIG.meshTexture.desktop;
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
-  await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
+  if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
   scene.add(gltf.scene);
   if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
   // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
