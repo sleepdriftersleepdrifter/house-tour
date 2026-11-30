@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './test/e2e',
@@ -9,6 +9,10 @@ export default defineConfig({
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
     trace: 'off',
   },
-  projects: [{ name: 'desktop', use: { viewport: { width: 1280, height: 720 } } }],
+  projects: [
+    { name: 'desktop', grepInvert: /@mobile/, use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
+    { name: 'mobile', grepInvert: /@desktop/, use: { ...devices['Pixel 7'] } },
+    { name: 'mobile-landscape', grepInvert: /@desktop/, use: { ...devices['Pixel 7 landscape'] } },
+  ],
   webServer: { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
 });
