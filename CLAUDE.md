@@ -57,6 +57,9 @@ earlier task's output, name that task in the reason.
 - **Desktop and mobile are both first-class.** Input goes through `game/src/input/mixer.js`; the
   controller never reads DOM events directly. Anything touching input, HUD or layout must pass e2e on
   both the `desktop` and `mobile` Playwright projects. Keep the bottom-centre joystick area clear.
+  The `mobile-landscape` project runs only layout-dependent tests: tag a test `@portrait` when screen orientation
+  can't change its result (skipped on landscape), `@desktop` when the viewport doesn't matter at all (e.g. fixed-size
+  render checks). Untagged and `@mobile` tests run on every project that matches.
 - Phones get the Low quality preset (≤ 75 MB of textures). Never make a 2k tile request on Low.
 - The service worker is production-only and must never precache the panorama tiles. Cache them at
   runtime with an entry cap.
