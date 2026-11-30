@@ -45,5 +45,11 @@
   "P3.2": {
     "nonBlackMin": 0.95,
     "sequence": 10
+  },
+  "P3.3": {
+    "seamRatioMax": 0.5,
+    "ssimMin": 0.5,
+    "ssimGapMin": 0.15,
+    "projectionNonBlackMin": 0.9
   }
 }

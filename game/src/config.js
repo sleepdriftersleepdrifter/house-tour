@@ -21,6 +21,9 @@ export const CONFIG = {
   },
   // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to /play/ (and at the dev server root).
   sweepsUrl: './data/sweeps.json',
+  calibrationUrl: './data/calibration.json', // tile order, face map and projection convention (P3.3)
   tiles: { baseUrl: '../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 225 },
+  // Projection-convention search (P3.3): render size, yaws per sweep, vertical FOV, tile resolution.
+  calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '1k' },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
 };

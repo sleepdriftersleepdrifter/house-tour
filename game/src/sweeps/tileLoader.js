@@ -16,9 +16,17 @@ const abortError = () => new DOMException('Aborted', 'AbortError');
 /**
  * @param renderer  THREE.WebGLRenderer (WebGL2)
  * @param sweeps    sweeps.json `sweeps` array (needs `tileDir`)
- * @param opts      { baseUrl, budgetBytes, faceMap } - faceMap[tileFace] = three.js cube face (P3.3 calibration; identity until then)
+ * @param opts      { baseUrl, budgetBytes, faceMap, tileOrder } - from calibration.json (P3.3): faceMap[tileFace] = GL cube
+ *                  face index (0 +X … 5 -Z); tileOrder = { swap, flipX, flipY } places tile file (x, y) in a face.
  */
-export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY }) {
+export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY, tileOrder = {} }) {
+  // Tile file (x, y) -> (column, row) inside its face.
+  const place = (x, y, n) => {
+    let col = tileOrder.swap ? y : x, row = tileOrder.swap ? x : y;
+    if (tileOrder.flipX) col = n - 1 - col;
+    if (tileOrder.flipY) row = n - 1 - row;
+    return [col, row];
+  };
   const gl = renderer.getContext();
   const inflight = new Map(); // key -> { promise, controller, waiters, texture }
   let hits = 0, misses = 0, aborted = 0, tilesFetched = 0;
@@ -68,7 +76,8 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
     for (let f = 0; f < 6; f++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
       jobs.push(fetchTile(`${dir}${res}_face${f}_${x}_${y}.jpg`, controller.signal).then((bmp) => {
         if (controller.signal.aborted) { bmp.close(); return; }
-        upload(texture, f, x, y, bmp);
+        const [col, row] = place(x, y, n);
+        upload(texture, f, col, row, bmp);
         bmp.close();
         tilesFetched++;
       }));

@@ -131,7 +131,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P2.5 | Gyro look (DeviceOrientation) + iOS permission flow | P2.4 | S+ | done |
 | P3.1 | Sweep manifest (`sweeps.json`) | P1.1 | S | done |
 | P3.2 | Runtime cube-map tile loader + LRU cache | P3.1, P1.3 | S+ | done |
-| P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | todo |
+| P3.3 | Tile order + orientation calibration (automated search) | P3.2 | O | blocked (tile order passes: seam ratio 0.156 ≤ 0.5. Projection SSIM vs meshtex fails: winner #13 0.226, runner-up 0.223, gap 0.003 (need ≥ 0.5 and ≥ 0.15). Matterport's own convention from showcase.js (#0: inverse quat, x mirrored) ranks 69/96 at 0.163. Luma downsampling ×2/×4 gave no clearer signal. Cause: P1.3's baked mesh texture seen from a sweep centre is too coarse to resemble the photos (every candidate is 0.07–0.23). Needs a different reference or criterion. Partial work merged: calibration.json tileOrder/faceMap, loader uses them, projectionMaterial v0, mode=projection, @slow search test) |
 | P4.1 | Single-sweep projection material (harden the P3.3 prototype) | P3.3 | O | todo |
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | todo |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | todo |

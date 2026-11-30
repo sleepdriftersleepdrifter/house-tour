@@ -13,6 +13,7 @@ import { createGyroButton } from './ui/gyroButton.js';
 import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
+import { createProjectionMaterial, DEFAULT_CONVENTION } from './render/projectionMaterial.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -44,19 +45,22 @@ function resize() {
 addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
-const tilesCtx = { tiles: null };
+const tilesCtx = { tiles: null, sweeps: null, calibration: null };
 const markReady = installDebug({ renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
 resize();
 
-// Unlit baked mesh: the photos already contain the lighting.
+// Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
+const meshes = [];
 async function loadHouse() {
   const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
   const mats = new Map();
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
+    meshes.push(o);
     const src = o.material;
     if (!mats.has(src)) mats.set(src, new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide }));
     o.material = mats.get(src);
+    o.userData.meshtex = o.material;
   });
   scene.add(gltf.scene);
   if (!dbg.freeze) player.setCollider(createBVH(buildCollisionGeometry(gltf.scene)));
@@ -108,8 +112,33 @@ if (!dbg.freeze) {
 }
 
 async function initTiles() {
-  const { sweeps } = await (await fetch(CONFIG.sweepsUrl)).json();
-  tilesCtx.tiles = createTileLoader({ renderer, sweeps });
+  const [{ sweeps }, cal] = await Promise.all([CONFIG.sweepsUrl, CONFIG.calibrationUrl].map((u) => fetch(u).then((r) => r.json())));
+  tilesCtx.sweeps = sweeps;
+  tilesCtx.calibration = cal;
+  tilesCtx.tiles = createTileLoader({ renderer, sweeps, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
+}
+
+// Debug view (P3.3): the mesh coloured by one sweep's panorama via the projection material. `__game.projection`
+// lets the calibration search switch sweep, convention and meshtex without reloading.
+async function initProjection() {
+  const { sweeps, tiles, calibration } = tilesCtx;
+  const proj = createProjectionMaterial();
+  // A searched convention is used only once its calibration passed; until then Matterport's (from showcase.js).
+  proj.setConvention(calibration.projection?.passed ? calibration.projection.winner : DEFAULT_CONVENTION);
+  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.material; };
+  const i = dbg.sweep ?? 0;
+  proj.setSweep(sweeps[i], await tiles.get(i, dbg.res ?? '1k'));
+  setMeshtex(false);
+  if (!dbg.cam) {
+    camera.position.fromArray(sweeps[i].pos);
+    camera.rotation.set((dbg.pitch ?? 0) * Math.PI / 180, (dbg.yaw ?? 0) * Math.PI / 180, 0, 'YXZ');
+  }
+  await renderer.compileAsync(scene, camera);
+  window.__game.projection = {
+    proj, setMeshtex, sweeps, render,
+    programs: () => renderer.info.programs.length,
+    calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
+  };
 }
 
 async function init() {
@@ -120,6 +149,7 @@ async function init() {
     return;
   }
   await loadHouse();
+  if (dbg.mode === 'projection') return initProjection();
   if (dbg.freeze) return;
   spawns = await loadSpawns();
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
