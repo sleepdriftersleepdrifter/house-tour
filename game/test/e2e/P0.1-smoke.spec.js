@@ -24,7 +24,7 @@ test('P0.1 @portrait canvas is not black', async ({ page }, info) => {
 });
 
 test('P0.1 @desktop archive served in dev: 171 sweeps', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   const n = await page.evaluate(async () => {
     const j = await (await fetch('../my.matterport.com/api/v2/models/BGMifUnvLxQ/sweeps')).json();
     const arr = Array.isArray(j) ? j : j.sweeps || j.data?.sweeps || Object.values(j).find(Array.isArray);

@@ -14,7 +14,10 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server.close());
 
-test('P5.3 production build loads from a static server with no 404s or console errors', async ({ page }, info) => {
+// The real default page (projection, High on desktop): the slowest boot in the suite under software GL on a CI runner
+// (~24 s to `ready` on 2 cores), hence the longer timeout. @portrait: orientation doesn't change what loads.
+test('P5.3 @portrait production build loads from a static server with no 404s or console errors', async ({ page }, info) => {
+  test.setTimeout(120000);
   const bad = [], errors = [];
   page.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -30,8 +33,8 @@ test('P5.3 production build loads from a static server with no 404s or console e
 });
 
 test('P5.3 @desktop the old /play/ URL redirects to the site root, keeping the query', async ({ page }) => {
-  await page.goto(`${base}/play/?quality=low`);
-  await page.waitForURL(`${base}/?quality=low`);
+  await page.goto(`${base}/play/?mode=meshtex&quality=low`);
+  await page.waitForURL(`${base}/?mode=meshtex&quality=low`);
   await page.evaluate(() => window.__game.ready);
 });
 

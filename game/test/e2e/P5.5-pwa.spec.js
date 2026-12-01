@@ -143,7 +143,7 @@ test('P5.5 @desktop the tile cache never grows past its entry cap during a 30-sw
 });
 
 test('P5.5 @desktop a new build shows "Update available", does not reload by itself, and Reload swaps the caches', async ({ page }) => {
-  await open(page);
+  await open(page, '?mode=meshtex'); // the update flow doesn't depend on the render mode
   const v1 = await precacheName(page);
   await page.evaluate(() => { window.__marker = 'same page'; });
   server.sw = (t) => t.replace(/"version":"[^"]*"/, '"version":"next"'); // "deploy" a new build
@@ -184,7 +184,7 @@ const offerInstall = (page) => page.evaluate(() => {
 });
 
 test('P5.5 @portrait Install button appears in the menu when the browser offers an install, and only then', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await openMenu(page);
   await expect(page.locator('#install-btn')).toBeHidden();
   expect(await offerInstall(page)).toBe(true); // we took over the browser's own prompt
@@ -198,7 +198,7 @@ test('P5.5 @mobile @portrait running from the home screen (display-mode: standal
   await page.addInitScript(standalone);
   await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
   await page.addInitScript((ua) => Object.defineProperty(navigator, 'userAgent', { get: () => ua }), IOS_UA); // would otherwise get the iOS hint
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.waitForSelector('#settings-toggle');
   await offerInstall(page);
   await expect(page.locator('#start-overlay')).toBeVisible(); // still where the (per-app) iOS gyro permission request happens
@@ -212,7 +212,7 @@ test('P5.5 @mobile @portrait running from the home screen (display-mode: standal
 test.describe('iOS Safari', () => {
   test.use({ userAgent: IOS_UA });
   test('P5.5 @mobile @portrait shows the Add-to-Home-Screen hint exactly once', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?mode=meshtex');
     await page.waitForSelector('#settings-toggle');
     await expect(page.locator('#ios-hint')).toHaveCount(T.hintCount);
     await expect(page.locator('#ios-hint')).toContainText('Add to Home Screen');
