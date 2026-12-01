@@ -789,6 +789,8 @@ screenshot assertion in the harness (section 7).
 - **Steps:** load every active sweep at 1k first and upgrade the #1 sweep to 2k. Downgrade or evict on budget pressure. Prefetch the 1k cubes of the #1 sweep's neighbours when idle.
 - **Done when:** a 60 s scripted tour through 20 sweeps keeps `stats().textureBytes ≤ budget` the whole time, ends with zero un-disposed textures (`renderer.info.memory.textures` returns to its baseline), and the #1 sweep reaches 2k within 1.5 s of arrival on the local dev server. Run the same tour on the `@mobile` project with `?quality=low`: textures stay ≤ 75 MB, no 2k request is ever made, and the WebGL context is never lost (`webglcontextlost` never fires).
 
+- **Follow-up (landed with the P5.1 PR):** in CI the 2k latency was 2.3–3.6 s (passed once at 1470 ms). Cause: under software GL every frame's compositor commit does a `ReadPixels` that waits for the GPU (~50–100 ms per frame, since the whole house was drawn with no culling), so the main thread was blocked about 80% of the tour. Each tile also needed three main-thread turns (fetch, body, decode), each queued behind a frame. Fixes: tiles are fetched and decoded in a worker (`sweeps/tileWorker.js`, bitmaps sent back in batches), and the house mesh is split into 3 m chunks per floor (`render/chunks.js`, `CONFIG.render.chunkM`) so frustum culling works. Locally with 2 of 4 CPUs busy: max 2255 → 942 ms, median 1030 → 140 ms.
+
 ---
 
 ### Phase 5 — Polish and ship (🚀 M3)

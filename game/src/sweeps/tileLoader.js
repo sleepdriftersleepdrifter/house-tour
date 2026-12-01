@@ -1,6 +1,6 @@
 // Runtime cube-map tile loader (P3.2). `get(sweepIndex, '1k'|'2k')` -> Promise<THREE.CubeTexture>.
-// Tiles are fetched, decoded with createImageBitmap and uploaded straight into the cube texture's face regions with
-// texSubImage2D: nothing is stitched on the CPU. Textures are cached in a byte-budgeted LRU (CONFIG.tiles.budgetMB).
+// Tiles are fetched and decoded (createImageBitmap) in a worker (tileWorker.js; on the main thread where workers are
+// unavailable) and uploaded straight into the cube texture's face regions with texSubImage2D: nothing is stitched on the CPU. Textures are cached in a byte-budgeted LRU (CONFIG.tiles.budgetMB).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createLRU } from './lru.js';
@@ -21,7 +21,7 @@ const budgetError = (msg) => Object.assign(new Error(msg), { name: 'BudgetError'
  * @param opts      { baseUrl, budgetBytes, faceMap, tileOrder } - from calibration.json (P3.3): faceMap[tileFace] = GL cube
  *                  face index (0 +X … 5 -Z); tileOrder = { swap, flipX, flipY } places tile file (x, y) in a face.
  */
-export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY, tileOrder = {} }) {
+export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY, tileOrder = {}, useWorker = typeof Worker !== 'undefined' }) {
   // Tile file (x, y) -> (column, row) inside its face.
   const place = (x, y, n) => {
     let col = tileOrder.swap ? y : x, row = tileOrder.swap ? x : y;
@@ -71,21 +71,53 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
     return createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   }
 
+  // Worker path: one message per batch of decoded tiles instead of three main-thread turns per tile.
+  let worker = null, nextJob = 0;
+  const jobs = new Map(); // job id -> { onBatch, resolve, reject }
+  if (useWorker) {
+    try {
+      worker = new Worker(new URL('./tileWorker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        const job = jobs.get(data.id);
+        if (!job) { for (const t of data.batch ?? []) t.bitmap.close(); return; }
+        if (data.batch) job.onBatch(data.batch);
+        else if (data.done) { jobs.delete(data.id); job.resolve(); }
+        else if (data.error) { jobs.delete(data.id); job.reject(new Error(data.error)); }
+      };
+    } catch { worker = null; }
+  }
+
+  function tileList(i, res) {
+    const n = GRID[res];
+    const dir = new URL(`${baseUrl}${sweeps[i].tileDir}/`, location.href).href;
+    const tiles = [];
+    for (let f = 0; f < 6; f++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) tiles.push({ url: `${dir}${res}_face${f}_${x}_${y}.jpg`, f, x, y });
+    return tiles;
+  }
+
   async function load(entry, i, res) {
     const { controller, texture, priority } = entry;
     const n = GRID[res];
-    const dir = `${baseUrl}${sweeps[i].tileDir}/`;
-    const jobs = [];
-    for (let f = 0; f < 6; f++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
-      jobs.push(fetchTile(`${dir}${res}_face${f}_${x}_${y}.jpg`, controller.signal, priority).then((bmp) => {
-        if (controller.signal.aborted) { bmp.close(); return; }
-        const [col, row] = place(x, y, n);
-        upload(texture, f, col, row, bmp);
-        bmp.close();
-        tilesFetched++;
-      }));
+    const put = ({ f, x, y, bitmap }) => {
+      if (controller.signal.aborted) { bitmap.close(); return; }
+      const [col, row] = place(x, y, n);
+      upload(texture, f, col, row, bitmap);
+      bitmap.close();
+      tilesFetched++;
+    };
+    const tiles = tileList(i, res);
+    if (worker) {
+      const id = nextJob++;
+      await new Promise((resolve, reject) => {
+        jobs.set(id, { onBatch: (batch) => batch.forEach(put), resolve, reject });
+        const onAbort = () => { jobs.delete(id); worker.postMessage({ abort: id }); reject(abortError()); };
+        if (controller.signal.aborted) return onAbort();
+        controller.signal.addEventListener('abort', onAbort, { once: true });
+        worker.postMessage({ load: id, tiles, priority });
+      });
+    } else {
+      await Promise.all(tiles.map((t) => fetchTile(t.url, controller.signal, priority).then((bitmap) => put({ ...t, bitmap }))));
     }
-    await Promise.all(jobs);
     if (controller.signal.aborted) throw abortError();
     return texture;
   }
@@ -160,5 +192,6 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
       return { textureBytes: s.bytes, budgetBytes: s.budgetBytes, entries: s.entries, evictions: s.evictions, inflight: inflight.size, hits, misses, aborted, tilesFetched };
     },
     dispose() { for (const [k, e] of inflight) release(k, e); for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); } },
+    usingWorker: () => !!worker,
   };
 }

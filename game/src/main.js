@@ -15,6 +15,7 @@ import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
 import { loadAtlas } from './render/meshAtlas.js';
+import { chunkMesh } from './render/chunks.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
@@ -81,6 +82,15 @@ async function loadHouse() {
   scene.add(gltf.scene);
   if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(gltf.scene));
   if (!dbg.freeze) player.setCollider(houseBVH);
+  // Split the atlas meshes into spatial chunks so frustum culling works (render/chunks.js). Done after the collision
+  // geometry is built, which doesn't need them.
+  const split = CONFIG.player.floorHeights.slice(1).map((h, k) => (CONFIG.player.floorHeights[k] + h) / 2);
+  for (const o of meshes.splice(0)) {
+    const parts = chunkMesh(o, CONFIG.render.chunkM, split);
+    o.parent.add(...parts);
+    o.removeFromParent();
+    meshes.push(...parts);
+  }
   // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
   // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
   for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
