@@ -12,7 +12,6 @@ import { createGyro } from './input/gyro.js';
 import { createGyroButton } from './ui/gyroButton.js';
 import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
-import { createHUD } from './ui/hud.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
 import { loadAtlas } from './render/meshAtlas.js';
@@ -60,8 +59,6 @@ resize();
 // Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
 const meshes = [];
 let houseBVH = null;
-let houseGeo = null; // world-space collision geometry; the HUD slices it for the minimap
-let hud = null;
 async function loadHouse() {
   const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
   const mats = new Map();
@@ -82,7 +79,7 @@ async function loadHouse() {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
   scene.add(gltf.scene);
-  if (!dbg.freeze || dbg.mode === 'projection') { houseGeo = buildCollisionGeometry(gltf.scene); houseBVH = createBVH(houseGeo); }
+  if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(gltf.scene));
   if (!dbg.freeze) player.setCollider(houseBVH);
   // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
   // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
@@ -114,7 +111,7 @@ if (!dbg.freeze) {
     showStartOverlay(() => gyro.start());
   }
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
-  let last = performance.now(), hudLast = 0;
+  let last = performance.now();
   const tick = (now) => {
     let moved = false;
     if (spawns) {
@@ -129,8 +126,6 @@ if (!dbg.freeze) {
     const stepped = player.update(dt);
     const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
     if (stepped || moved || blending) render();
-    // The HUD is throttled: a canvas redraw per frame costs measurable time under software GL (P4.5's 2k-upgrade latency).
-    if (hud && now - hudLast >= CONFIG.hud.updateMs) { hudLast = now; const st = player.getState(); hud.update(st.pos, st.yaw); }
     last = now;
     requestAnimationFrame(tick);
   };
@@ -269,8 +264,6 @@ async function init() {
   if (dbg.mode === 'projection') await initProjection();
   if (dbg.freeze) return;
   spawns = await loadSpawns();
-  hud = createHUD({ geometry: houseGeo, spawns, touch: matchMedia('(pointer: coarse)').matches });
-  window.__game.hud = hud;
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
   if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
   window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i))); render(); };
