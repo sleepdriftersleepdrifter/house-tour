@@ -140,7 +140,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P5.1 | ~~HUD: minimap, floor indicator, help overlay~~ *(dropped by the human: no HUD)* | P2.3, P2.5 | S | done |
 | P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | done |
 | P5.3 | Production build into `/play/`, ready for Pages | P5.1, P5.2 | S | done |
-| P5.5 | Installable web app: manifest, icons, service worker, install prompt | P5.3 | S+ | todo |
+| P5.5 | Installable web app: manifest, icons, service worker, install prompt | P5.3 | S+ | done |
 | P5.4 | *(optional)* Offline bake fallback (single high-res atlas) | P4.4 | O | todo |
 
 ```mermaid

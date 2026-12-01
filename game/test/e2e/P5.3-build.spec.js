@@ -1,52 +1,15 @@
 // P5.3: the committed production build in /play/ works from a plain static server rooted at the repo
 // (what GitHub Pages does), with no failed requests or console errors, and stays small.
 import { test, expect } from '@playwright/test';
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import os from 'node:os';
+import { startProdServer, root } from './prodServer.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.gltf': 'model/gltf+json',
-  '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.dam': 'application/octet-stream' };
-
-let server, base;
-// The committed build is what gets tested. CI checks out sparsely (no play/), so there it is built into a
-// temp dir, which the server mounts at /play/ so archive URLs (../cdn-1…) still resolve against the repo.
-let playDir = path.join(root, 'play');
+let server, base, playDir;
 test.beforeAll(async () => {
-  if (!fs.existsSync(path.join(playDir, 'index.html'))) {
-    // One build per test run (workers share the runner as parent); concurrent vite builds can collide.
-    playDir = path.join(os.tmpdir(), `house-tour-play-${process.ppid}`);
-    const done = playDir + '.done';
-    try {
-      fs.mkdirSync(playDir + '.lock');
-      execFileSync('npx', ['vite', 'build', '--outDir', playDir, '--emptyOutDir'], { cwd: path.join(root, 'game'), stdio: 'pipe' });
-      fs.writeFileSync(done, '');
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      const t0 = Date.now();
-      while (!fs.existsSync(done)) {
-        if (Date.now() - t0 > 60000) throw new Error('timed out waiting for the play/ build in another worker');
-        await new Promise((r) => setTimeout(r, 200));
-      }
-    }
-  }
-  server = http.createServer((req, res) => {
-    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const p = u.startsWith('/play/') ? path.join(playDir, u.slice(6)) : path.join(root, u);
-    if (!p.startsWith(root) && !p.startsWith(playDir)) { res.writeHead(403).end(); return; }
-    let f = p;
-    try { if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); } catch { res.writeHead(404).end(); return; }
-    fs.readFile(f, (e, buf) => {
-      if (e) { res.writeHead(404).end(); return; }
-      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }).end(buf);
-    });
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  base = `http://127.0.0.1:${server.address().port}`;
+  server = await startProdServer();
+  ({ base, playDir } = server);
 });
 test.afterAll(() => server.close());
 
