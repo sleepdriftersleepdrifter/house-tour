@@ -70,3 +70,9 @@ test('P5.3 @portrait play/ is under 20 MB', () => {
   console.log(`play/ = ${mb.toFixed(1)} MB`);
   expect(mb).toBeLessThan(20);
 });
+
+// Pages runs Jekyll unless .nojekyll exists, and Jekyll drops every path with a segment ending in "~" — i.e. the
+// whole archive (cdn-1…/assets/~/: mesh, textures, tiles). Checked in git, since CI's sparse checkout omits it.
+test('P5.3 @desktop .nojekyll is committed so Pages serves assets/~/', () => {
+  expect(() => execFileSync('git', ['cat-file', '-e', 'HEAD:.nojekyll'], { cwd: root })).not.toThrow();
+});
