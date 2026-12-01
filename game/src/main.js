@@ -18,6 +18,7 @@ import { loadAtlas } from './render/meshAtlas.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
+import { createStreamer } from './sweeps/streamer.js';
 import { parseDebug, installDebug } from './debug.js';
 
 const dbg = parseDebug();
@@ -135,7 +136,7 @@ async function initTiles() {
   const [{ sweeps }, cal] = await Promise.all([CONFIG.sweepsUrl, CONFIG.calibrationUrl].map((u) => fetch(u).then((r) => r.json())));
   tilesCtx.sweeps = sweeps;
   tilesCtx.calibration = cal;
-  tilesCtx.tiles = createTileLoader({ renderer, sweeps, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
+  tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
 }
 
 // mode=projection: the mesh coloured by sweep panoramas through the production projection material (P4.1), with
@@ -153,8 +154,10 @@ async function initProjection() {
   // Blended multi-sweep projection (P4.4): selector -> blender -> slot uniforms.
   const blender = createBlender({
     proj, sweeps,
-    load: async (id) => { const cube = await tiles.get(id, res); return { cube, depth: depths.get(sweeps[id], blender.keep) }; },
+    load: async (id) => { const cube = await streamer.load1k(id); return { cube, depth: depths.get(sweeps[id], blender.keep) }; },
   });
+  // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
+  const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
   const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
@@ -223,7 +226,8 @@ async function initProjection() {
     let since = Infinity;
     live.projection = (dt, eye) => {
       since += dt;
-      if (since >= 1 / CONFIG.selection.hz) { since = 0; blender.setActive(selector.select(eye)); }
+      if (since >= 1 / CONFIG.selection.hz) { since = 0; streamer.setActive(selector.select(eye)); }
+      streamer.update();
       return blender.update(dt, eye);
     };
   } else if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
@@ -232,6 +236,7 @@ async function initProjection() {
   window.__game.projection = {
     proj, setMeshtex, sweeps, render, showSweep, showAt, startWalk, walkFrame, walkMove, walkBlend,
     blendState: () => blender.state(),
+    streamer, blender, depths,
     setOcclusion: (on) => { proj.setOcclusion(on); render(); },
     depthStats: () => depths.stats(),
     programs: () => renderer.info.programs.length,
@@ -261,6 +266,7 @@ async function init() {
   spawns = await loadSpawns();
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
   if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
+  window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i))); render(); };
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));

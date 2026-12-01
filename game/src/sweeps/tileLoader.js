@@ -12,6 +12,8 @@ const IDENTITY = [0, 1, 2, 3, 4, 5];
 export const cubeBytes = (res) => 6 * (GRID[res] * TILE) ** 2 * 4;
 
 const abortError = () => new DOMException('Aborted', 'AbortError');
+// Thrown when a cube cannot be made to fit the byte budget (callers retry later or downgrade; not a load failure).
+const budgetError = (msg) => Object.assign(new Error(msg), { name: 'BudgetError' });
 
 /**
  * @param renderer  THREE.WebGLRenderer (WebGL2)
@@ -29,6 +31,7 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
   };
   const gl = renderer.getContext();
   const inflight = new Map(); // key -> { promise, controller, waiters, texture }
+  let pinned = new Set(); // keys (`${i}:${res}`) that must not be evicted or aborted: what the renderer is using (P4.5)
   let hits = 0, misses = 0, aborted = 0, tilesFetched = 0;
 
   const lru = createLRU({ budgetBytes, onEvict: (_k, tex) => tex.dispose() });
@@ -61,20 +64,20 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
     st.unbindTexture();
   }
 
-  async function fetchTile(url, signal) {
-    const r = await fetch(url, { signal });
+  async function fetchTile(url, signal, priority) {
+    const r = await fetch(url, { signal, priority });
     if (!r.ok) throw new Error(`tile ${url}: HTTP ${r.status}`);
     const blob = await r.blob();
     return createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   }
 
   async function load(entry, i, res) {
-    const { controller, texture } = entry;
+    const { controller, texture, priority } = entry;
     const n = GRID[res];
     const dir = `${baseUrl}${sweeps[i].tileDir}/`;
     const jobs = [];
     for (let f = 0; f < 6; f++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
-      jobs.push(fetchTile(`${dir}${res}_face${f}_${x}_${y}.jpg`, controller.signal).then((bmp) => {
+      jobs.push(fetchTile(`${dir}${res}_face${f}_${x}_${y}.jpg`, controller.signal, priority).then((bmp) => {
         if (controller.signal.aborted) { bmp.close(); return; }
         const [col, row] = place(x, y, n);
         upload(texture, f, col, row, bmp);
@@ -97,7 +100,7 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
 
   return {
     /** Resolves with the cube texture. `signal` cancels this caller's interest; the fetch stops when no caller is left. */
-    get(i, res = '1k', { signal } = {}) {
+    get(i, res = '1k', { signal, speculative = false } = {}) {
       if (!GRID[res]) throw new Error(`unknown resolution ${res}`);
       if (!sweeps[i]) throw new Error(`no sweep ${i}`);
       if (signal?.aborted) return Promise.reject(abortError());
@@ -108,14 +111,21 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
         const cached = lru.get(key);
         if (cached) { hits++; return Promise.resolve(cached); }
         misses++;
-        // Make room first so the byte total never exceeds the budget; in-flight textures are evicted last (aborted).
+        // Make room first so the byte total never exceeds the budget. Pinned textures are never evicted; in-flight
+        // ones are aborted last, and never for a speculative (prefetch) request.
         const need = cubeBytes(res);
-        if (!lru.makeRoom(need, (k) => inflight.has(k))) {
-          for (const [k, e] of inflight) { release(k, e); if (lru.makeRoom(need, (kk) => inflight.has(kk))) break; }
+        const busy = (k) => pinned.has(k) || inflight.has(k);
+        if (!lru.makeRoom(need, busy) && !speculative) {
+          for (const [k, e] of inflight) {
+            if (pinned.has(k)) continue;
+            release(k, e);
+            if (lru.makeRoom(need, busy)) break;
+          }
         }
-        if (!lru.makeRoom(need)) return Promise.reject(new Error(`tile cache budget too small for ${res}`));
+        if (!lru.makeRoom(need, busy)) return Promise.reject(budgetError(`tile cache budget too small for ${res}`));
         const texture = allocate(res);
-        entry = { controller: new AbortController(), waiters: 0, texture, promise: null };
+        // Speculative prefetches go out at low fetch priority so they never queue ahead of what the renderer needs.
+        entry = { controller: new AbortController(), waiters: 0, texture, promise: null, priority: speculative ? 'low' : 'auto' };
         lru.set(key, texture, need);
         inflight.set(key, entry);
         const e = entry;
@@ -142,6 +152,8 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
         );
       });
     },
+    /** Replace the pinned set (keys like '12:1k'). Pinned textures survive eviction pressure until unpinned. */
+    pin(keys) { pinned = new Set(keys); },
     has: (i, res) => lru.has(keyOf(i, res)) && !inflight.has(keyOf(i, res)),
     stats() {
       const s = lru.stats();

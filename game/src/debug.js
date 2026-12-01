@@ -29,7 +29,7 @@ const D2R = Math.PI / 180;
 export function installDebug(ctx, dbg) {
   const { camera, renderer } = ctx;
   const euler = { yaw: 0, pitch: 0 };
-  const setCamera = ({ pos, yaw, pitch, fov } = {}) => {
+  const setCamera = ({ pos, yaw, pitch, fov, render = true } = {}) => {
     if (yaw != null) euler.yaw = yaw;
     if (pitch != null) euler.pitch = pitch;
     if (ctx.player) ctx.player.setPose({ pos, yawDeg: yaw, pitchDeg: pitch });
@@ -38,7 +38,7 @@ export function installDebug(ctx, dbg) {
       camera.rotation.set(euler.pitch * D2R, euler.yaw * D2R, 0, 'YXZ');
     }
     if (fov != null) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    ctx.render();
+    if (render) ctx.render(); // render:false = a walking test that lets the game loop draw the next frame
   };
   if (dbg.cam || dbg.yaw != null || dbg.pitch != null || dbg.fov != null) {
     setCamera({ pos: dbg.cam, yaw: dbg.yaw, pitch: dbg.pitch, fov: dbg.fov });

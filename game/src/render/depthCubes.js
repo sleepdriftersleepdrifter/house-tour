@@ -97,5 +97,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       return rt.texture;
     },
     stats: () => ({ ...lru.stats(), renders, format, size }),
+    /** Free every cached cube (tests: the texture count must return to its baseline). */
+    dispose() { for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); } },
   };
 }

@@ -76,5 +76,12 @@
     "blackRatioMax": 0.005,
     "minSweepsBlended": 3,
     "fadeMs": 300
+  },
+  "P4.5": {
+    "sweeps": 20,
+    "dwellMs": 2000,
+    "upgradeMsMax": 1500,
+    "lowBudgetMB": 75,
+    "arrivalTimeoutMs": 4000
   }
 }

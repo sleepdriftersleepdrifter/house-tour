@@ -26,7 +26,8 @@ export function createBlender({ proj, sweeps, load, cfg = CONFIG.blend }) {
     if (loaded.has(id) || pending.has(id)) return;
     const p = Promise.resolve(load(id, keepIds())).then(
       (r) => { pending.delete(id); if (wanted.includes(id)) { loaded.set(id, r); changed = true; } },
-      (err) => { pending.delete(id); console.warn(`blend: sweep ${id} failed to load`, err); },
+      // A budget refusal is routine (a leaver still holds memory): the next setActive retries.
+      (err) => { pending.delete(id); if (err?.name !== 'BudgetError') console.warn(`blend: sweep ${id} failed to load`, err); },
     );
     pending.set(id, p);
   }
@@ -93,6 +94,13 @@ export function createBlender({ proj, sweeps, load, cfg = CONFIG.blend }) {
         proj.setSlot(k, byId.get(s.id), s.cube, s.fade * (dist[k] / top), s.depth);
       });
       return busy || slots.some((s) => s.id !== null && s.fade !== s.target) || pending.size > 0;
+    },
+    /** Swap a sweep's cube map in place (resolution upgrade / downgrade, P4.5); no fade, the picture just sharpens. */
+    setCube(id, cube) {
+      const k = slotOf(id);
+      if (k >= 0) slots[k].cube = cube;
+      if (loaded.has(id)) loaded.get(id).cube = cube;
+      changed = true;
     },
     /** Snapshot for tests / debugging. */
     state: () => slots.map(({ id, fade, target }) => ({ id, fade, target })),

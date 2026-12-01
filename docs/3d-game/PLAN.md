@@ -136,7 +136,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P4.2 | Sweep selection (choose the best N each frame) | P4.1, P2.2 | S | done |
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | done |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | done |
-| P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | todo |
+| P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | done |
 | P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
 | P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | todo |
 | P5.3 | Production build into `/play/`, ready for Pages | P5.1, P5.2 | S | todo |
@@ -397,9 +397,14 @@ preset from the device.
 
 | Preset | Default on | Active sweeps (N) | Cube maps held | Texture budget | Depth cubes |
 |--------|-----------|-------------------|----------------|----------------|-------------|
-| High | Desktop with a dedicated GPU | 4 | 1 × 2k + 5 × 1k | ~225 MB | 256², half-float |
-| Medium | Other desktops, iPad | 3 | 1 × 2k + 3 × 1k | ~175 MB | 256², half-float |
+| High | Desktop with a dedicated GPU | 4 | 1 × 2k + 8 × 1k | ~300 MB | 256², half-float |
+| Medium | Other desktops, iPad | 3 | 1 × 2k + 6 × 1k | ~200 MB | 256², half-float |
 | Low | **Phones** | 2 | 3 × 1k (no 2k) | **~75 MB** | 128², RGBA8-packed |
+
+P4.5 learned the Cube-maps-held column the hard way: when the player jumps, the N newcomers load at 1k while the N
+leavers still fade out (300 ms, longer on a slow frame), so 2N × 1k + the 2k must fit or the 2k upgrade is refused
+(High at 225 MB measured 5 of 20 arrivals never reaching 2k). Pinned textures (everything the renderer uses) are never
+evicted; budget pressure on a needed 1k drops the 2k first.
 
 Phones get **Low**, because iOS Safari kills tabs that use a few hundred MB of GPU memory. KTX2/Basis
 compression is a later optimisation, and the most useful one for mobile (about 4–6× smaller on the GPU).
