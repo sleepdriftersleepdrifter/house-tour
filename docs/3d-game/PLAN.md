@@ -889,6 +889,7 @@ committing, `npm run check` runs everything. Both use `--reporter=line`. Pipe lo
 | Projection smears far from sweeps | Visible stretching in big rooms | Raise weight falloff; lower eye height towards 1.32 m; P5.4 baked mode |
 | Repo size | Generated data > 20 MB | Never copy archive images; reference them by URL. KTX2 only if it replaces something |
 | GitHub Pages site limit (1 GB published) | The archive is already ~0.8 GB | The game adds < 20 MB (checked in P5.3). Never duplicate the tiles |
+| Pages' default Jekyll build skips any path segment ending in `~`, i.e. all of `cdn-1…/assets/~/` (found after P5.3 went live: every texture and tile 404'd) | Certain without the fix | Root `.nojekyll` (committed, checked by the P5.3 e2e test). Never remove it |
 | Two sessions pick the same task, or PRs conflict on the status board | Duplicate PRs; "branch out of date" | Sequential by default; explicit task IDs for parallel runs (§0.1). On conflict: merge `origin/main` into the task branch, re-run checks, push |
 | A PR's CI fails after the session ended | Open PR that isn't merging | The next session fixes open PRs before starting new work (CLAUDE.md step 1) |
 | A cheaper model ships subtly wrong work | Later tasks fail on earlier output | Acceptance checks are the guard. The later task marks itself `blocked` naming the earlier task, and that task is redone one model tier up |
