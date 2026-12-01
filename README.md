@@ -7,8 +7,9 @@ This is a mostly fully functional version of the silly maze house famous for its
 
 ## Desperately in need of someone who knows what they're doing lol
 
-## 🚧 In progress: walkable 3D version
-**[▶ Walk around in 3D](play/)**
+## Walkable 3D version
+The GitHub Pages site opens straight into the 3D walkthrough. The original Matterport viewer has been removed
+(it is still in the git history, up to commit `ea93f91b`). Old `/play/` links redirect to the site root.
 
 We're turning this into a free-roam 3D walkthrough (WASD + mouse look) on the real scanned geometry, with the original panoramas projection-mapped onto the walls.
 See the plan, diagrams and status board in **[docs/3d-game/PLAN.md](docs/3d-game/PLAN.md)**. Agents start with [CLAUDE.md](CLAUDE.md).

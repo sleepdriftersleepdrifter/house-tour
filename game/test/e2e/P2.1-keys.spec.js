@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 
 test('P2.1 @desktop WASD changes camera position, Shift runs faster', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex'); // input test: the render mode doesn't matter, and meshtex keeps frames fast under software GL
   await page.evaluate(() => window.__game.ready);
   const pos = () => page.evaluate(() => window.__game.getPlayer().pos);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);

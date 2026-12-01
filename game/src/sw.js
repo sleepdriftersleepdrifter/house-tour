@@ -1,12 +1,13 @@
 // Service worker (P5.5). Hand-written, no Workbox. vite-plugins/emitSW.js prepends one line,
 //   self.__BUILD__ = { version, precache: [urls relative to this file], tileCap };
-// and writes the result unhashed to play/sw.js. Registered only in production builds (pwa/register.js).
+// and writes the result unhashed to sw.js at the site root. Registered only in production builds (pwa/register.js).
 //
 //  * Precache (versioned cache): the app shell, the mesh, the manifests, the icons and the low-res mesh textures (~10 MB).
 //    Never the panoramas (811 MB).
 //  * Runtime cache (cache-first, one cache that survives updates): panorama tiles and high-res mesh textures from the archive
-//    (`/cdn-1.matterport.com/…`), capped at tileCap entries, oldest first. A SW controls its pages' requests even when the URL
-//    is outside its scope, so this works from /play/ although the archive sits next to it.
+//    (`/cdn-1.matterport.com/…`), capped at tileCap entries, oldest first.
+//  * Navigations: only the app's own page (the scope root or index.html) gets the cached shell. The scope is the whole site,
+//    so other pages (e.g. the /play/ redirect, docs) go to the network.
 //  * A new version waits until the page asks for it ({ type: 'SKIP_WAITING' }, sent when the user taps Reload).
 const { version, precache, tileCap } = self.__BUILD__;
 const PREFIX = 'house-tour-';
@@ -70,7 +71,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     // The shell is cache-first: it is versioned together with the hashed bundles it names (they arrive with a SW update).
-    if (url.href.startsWith(self.registration.scope)) {
+    const scope = self.registration.scope;
+    if (url.origin + url.pathname === scope || url.origin + url.pathname === SHELL) {
       event.respondWith(caches.open(PRECACHE).then((c) => c.match(SHELL)).then((r) => r || fetch(request)));
     }
     return;

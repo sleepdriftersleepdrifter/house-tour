@@ -45,3 +45,5 @@ f5fcb97059f64ba8aa52cb0a3161412e
 498f9bb853294fee97ee8938089115ab
 1cb207f788074d92b26a7ba5ee5b945f
 42deedc6f92f4dc29410ef58bdc774c7
+# e2e-only: the site root opens in projection mode; P5.3 (no 404s) also prefetches this neighbour of sweep 0.
+53e35876c3f04728978114b52f0b8233

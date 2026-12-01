@@ -19,9 +19,9 @@ test.beforeAll(async () => { server = await startProdServer(); base = server.bas
 test.afterAll(() => server.close());
 test.afterEach(() => { server.sw = undefined; });
 
-/** Load /play/, wait for the game and for the service worker to be active. */
+/** Load the site root, wait for the game and for the service worker to be active. */
 async function open(page, query = '') {
-  await page.goto(`${base}/play/${query}`);
+  await page.goto(`${base}/${query}`);
   await page.evaluate(() => window.__game.ready);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 }
@@ -30,9 +30,9 @@ const precacheName = (page) => page.evaluate(async () => (await caches.keys()).f
 
 // ---- manifest + icons ------------------------------------------------------------------------------------------------
 test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its declared size, one is maskable and respects the safe zone', async ({ page, request }) => {
-  await page.goto(`${base}/play/`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   const href = await page.locator('link[rel=manifest]').getAttribute('href');
-  const manifestUrl = new URL(href, `${base}/play/`).href;
+  const manifestUrl = new URL(href, `${base}/`).href;
   const res = await request.get(manifestUrl);
   expect(res.status()).toBe(200);
   const m = await res.json();
@@ -40,7 +40,7 @@ test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its de
   expect(m.display_override).toEqual(['fullscreen', 'standalone']);
   expect(m.background_color).toMatch(/^#[0-9a-f]{6}$/i);
   expect(m.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
-  expect(new URL(m.start_url, manifestUrl).href).toBe(`${base}/play/`);
+  expect(new URL(m.start_url, manifestUrl).href).toBe(`${base}/`);
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   for (const icon of m.icons) {
     const r = await request.get(new URL(icon.src, manifestUrl).href);
@@ -65,7 +65,7 @@ test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its de
   expect(await meta('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
   expect(await meta('apple-mobile-web-app-title')).toBe('Blue Lick');
   expect(await meta('theme-color')).toMatch(/^#/);
-  const touchIcon = await request.get(new URL(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), `${base}/play/`).href);
+  const touchIcon = await request.get(new URL(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), `${base}/`).href);
   expect(touchIcon.status()).toBe(200);
   expect(PNG.sync.read(await touchIcon.body()).width).toBe(180);
 });

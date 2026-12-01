@@ -7,7 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ATLAS_LEVELS } from './mesh-atlas.mjs';
 
-// `root` = repo root: image URIs are relative to the served page (../../<archive path>), not to the glTF file.
+// `root` = repo root: image URIs are relative to the glTF (data/house.gltf -> ../<archive path>), so file() strips the leading ../ and joins the rest to root.
 export async function uvContinuity(gltfPath, { root, flipV = false, level = '1k' } = {}) {
   const dir = path.dirname(gltfPath);
   const g = JSON.parse(fs.readFileSync(gltfPath, 'utf8'));

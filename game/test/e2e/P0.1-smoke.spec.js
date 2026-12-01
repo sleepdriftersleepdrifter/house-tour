@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// mode=meshtex: a fixed 1 s wait is a smoke check of the page and the GL canvas, not of the panorama pipeline, which
+// takes longer than that to set up under software GL (P5.3 checks the default projection mode after `ready`).
 test('P0.1 @portrait canvas is not black', async ({ page }, info) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: info.outputPath('smoke.png') });
   const buf = await page.screenshot();
