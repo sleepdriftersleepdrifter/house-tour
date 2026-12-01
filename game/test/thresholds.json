@@ -46,7 +46,7 @@
   },
   "P3.2": {
     "nonBlackMin": 0.95,
-    "sequence": 14
+    "sequence": 10
   },
   "P3.3": {
     "seamRatioMax": 0.5,

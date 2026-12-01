@@ -16,8 +16,9 @@ test('P3.2 @desktop skybox sweep 0 renders (nonBlackRatio)', async ({ page }, in
   expect(s.tilesFetched).toBe(24);
 });
 
+// quality=medium: its 200 MB budget (8 x 1k) forces evictions within the 10 sweeps, and the peak stays low for CI's RAM.
 test('P3.2 @desktop 10 sweeps in sequence stay within the byte budget', async ({ page }) => {
-  await page.goto('/?freeze=1&mode=skybox&sweep=0&w=320&h=240');
+  await page.goto('/?freeze=1&mode=skybox&quality=medium&sweep=0&w=320&h=240');
   await page.evaluate(() => window.__game.ready);
   let peak = 0;
   for (let i = 1; i <= T.sequence; i++) {
