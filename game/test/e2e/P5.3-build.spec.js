@@ -5,10 +5,16 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.gltf': 'model/gltf+json',
   '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.dam': 'application/octet-stream' };
+
+// CI checks out sparsely (no play/), so build it there. Locally the committed build is what gets tested.
+if (!fs.existsSync(path.join(root, 'play/index.html'))) {
+  execFileSync('npx', ['vite', 'build'], { cwd: path.join(root, 'game'), stdio: 'ignore' });
+}
 
 let server, base;
 test.beforeAll(async () => {
