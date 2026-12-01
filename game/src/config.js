@@ -16,8 +16,8 @@ export const CONFIG = {
   },
   ui: { toastMs: 8000 },
   // HUD (P5.1): minimap canvas size, height above each floor where the mesh is sliced for the outline, how long the
-  // desktop help stays up, and the player arrow colour.
-  hud: { sizePx: 168, sliceAboveFloorM: 1.0, helpDesktopMs: 12000, arrowColor: '#ff5a36' },
+  // desktop help stays up, the player arrow colour and the redraw interval (updateMs).
+  hud: { updateMs: 100, sizePx: 168, sliceAboveFloorM: 1.0, helpDesktopMs: 12000, arrowColor: '#ff5a36' },
   player: {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep

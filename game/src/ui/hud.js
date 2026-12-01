@@ -82,9 +82,10 @@ export function createHUD({ geometry, spawns, touch, parent = document.body }) {
   let last = { x: NaN, z: NaN, yaw: NaN, floor: -1 };
   const arrow = { x: 0, y: 0, yaw: 0 };
   const ctx = canvas.getContext('2d');
+  let shownFloor = -1;
   function redraw() {
     const { x, z, yaw, floor } = last;
-    floorEl.textContent = `Floor ${floor + 1}`;
+    if (floor !== shownFloor) { shownFloor = floor; floorEl.textContent = `Floor ${floor + 1}`; }
     if (!mapOpen || !Number.isFinite(x)) return;
     ctx.clearRect(0, 0, H.sizePx, H.sizePx);
     ctx.drawImage(base[floor], 0, 0);

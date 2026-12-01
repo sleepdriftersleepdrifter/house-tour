@@ -114,7 +114,7 @@ if (!dbg.freeze) {
     showStartOverlay(() => gyro.start());
   }
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
-  let last = performance.now();
+  let last = performance.now(), hudLast = 0;
   const tick = (now) => {
     let moved = false;
     if (spawns) {
@@ -129,7 +129,8 @@ if (!dbg.freeze) {
     const stepped = player.update(dt);
     const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
     if (stepped || moved || blending) render();
-    if (hud) { const st = player.getState(); hud.update(st.pos, st.yaw); }
+    // The HUD is throttled: a canvas redraw per frame costs measurable time under software GL (P4.5's 2k-upgrade latency).
+    if (hud && now - hudLast >= CONFIG.hud.updateMs) { hudLast = now; const st = player.getState(); hud.update(st.pos, st.yaw); }
     last = now;
     requestAnimationFrame(tick);
   };
