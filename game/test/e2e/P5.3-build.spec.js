@@ -6,21 +6,38 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import os from 'node:os';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.gltf': 'model/gltf+json',
   '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.dam': 'application/octet-stream' };
 
-// CI checks out sparsely (no play/), so build it there. Locally the committed build is what gets tested.
-if (!fs.existsSync(path.join(root, 'play/index.html'))) {
-  execFileSync('npx', ['vite', 'build'], { cwd: path.join(root, 'game'), stdio: 'ignore' });
-}
-
 let server, base;
+// The committed build is what gets tested. CI checks out sparsely (no play/), so there it is built into a
+// temp dir, which the server mounts at /play/ so archive URLs (../cdn-1…) still resolve against the repo.
+let playDir = path.join(root, 'play');
 test.beforeAll(async () => {
+  if (!fs.existsSync(path.join(playDir, 'index.html'))) {
+    // One build per test run (workers share the runner as parent); concurrent vite builds can collide.
+    playDir = path.join(os.tmpdir(), `house-tour-play-${process.ppid}`);
+    const done = playDir + '.done';
+    try {
+      fs.mkdirSync(playDir + '.lock');
+      execFileSync('npx', ['vite', 'build', '--outDir', playDir, '--emptyOutDir'], { cwd: path.join(root, 'game'), stdio: 'pipe' });
+      fs.writeFileSync(done, '');
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const t0 = Date.now();
+      while (!fs.existsSync(done)) {
+        if (Date.now() - t0 > 60000) throw new Error('timed out waiting for the play/ build in another worker');
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+  }
   server = http.createServer((req, res) => {
-    const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (!p.startsWith(root)) { res.writeHead(403).end(); return; }
+    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const p = u.startsWith('/play/') ? path.join(playDir, u.slice(6)) : path.join(root, u);
+    if (!p.startsWith(root) && !p.startsWith(playDir)) { res.writeHead(403).end(); return; }
     let f = p;
     try { if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); } catch { res.writeHead(404).end(); return; }
     fs.readFile(f, (e, buf) => {
@@ -49,7 +66,7 @@ test('P5.3 production build loads from a static server with no 404s or console e
 test('P5.3 @portrait play/ is under 20 MB', () => {
   const size = (d) => fs.readdirSync(d, { withFileTypes: true })
     .reduce((s, e) => s + (e.isDirectory() ? size(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
-  const mb = size(path.join(root, 'play')) / 1e6;
+  const mb = size(playDir) / 1e6;
   console.log(`play/ = ${mb.toFixed(1)} MB`);
   expect(mb).toBeLessThan(20);
 });
