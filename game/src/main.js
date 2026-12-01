@@ -21,19 +21,25 @@ import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
 import { parseDebug, installDebug } from './debug.js';
+import { createSettings, detectPreset, deviceFacts, resolveQuality } from './settings.js';
+import { createSettingsPanel } from './ui/settingsPanel.js';
 
 const dbg = parseDebug();
-// Quality preset until P5.2's settings exist: ?quality=, else phones Low and everything else High.
-const preset = CONFIG.projection.slots[dbg.quality] ? dbg.quality : matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
+const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
+// Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
+const autoPreset = detectPreset(deviceFacts(renderer.getContext()));
+const preset = resolveQuality({ param: dbg.quality, saved: settings.get().quality, detected: autoPreset });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, CONFIG.camera.near, CONFIG.camera.far);
+const camera = new THREE.PerspectiveCamera(settings.get().fov, 1, CONFIG.camera.near, CONFIG.camera.far);
 const mixer = createMixer();
 const player = createController(camera, mixer);
+const eyeHeight = () => settings.get().eyeHeight;
+player.setEyeHeight(eyeHeight());
 if (dbg.freeze) {
   camera.position.set(...CONFIG.viewer.startPos);
   camera.lookAt(...CONFIG.viewer.startTarget);
@@ -54,7 +60,7 @@ addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
-const markReady = installDebug({ renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
+const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
@@ -75,8 +81,8 @@ async function loadHouse() {
     o.material = mats.get(src);
     o.userData.meshtex = o.material;
   });
-  // Full-resolution texture atlases (P1.1) on desktop; phones / quality=low keep the glTF's 512 px atlases (CONFIG).
-  const level = dbg.quality === 'low' || matchMedia('(pointer: coarse)').matches ? CONFIG.meshTexture.mobile : CONFIG.meshTexture.desktop;
+  // Full-resolution texture atlases (P1.1) on High; Low keeps the glTF's 512 px atlases (CONFIG).
+  const level = CONFIG.meshTexture[preset];
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
   scene.add(gltf.scene);
@@ -100,15 +106,16 @@ async function loadHouse() {
 
 let spawns = null;
 let gyro = null;
+const gyroConfig = { ...CONFIG.input.gyro, smoothing: settings.get().gyroSmoothing }; // live copy: the settings panel edits it
 const live = { projection: null }; // per-frame hook set by initProjection when walking with mode=projection
 if (!dbg.freeze) {
-  attachKeyboardMouse(mixer, renderer.domElement);
+  attachKeyboardMouse(mixer, renderer.domElement, { sens: () => settings.get().mouseSens });
   if (matchMedia('(pointer: coarse)').matches) {
-    attachTouch(mixer, renderer.domElement, createJoystick());
+    attachTouch(mixer, renderer.domElement, createJoystick(), { sens: () => settings.get().touchSens });
     let toast = null;
     const button = createGyroButton(() => gyro.toggle());
     gyro = createGyro({
-      mixer, fake: dbg.gyro === 'fake',
+      mixer, fake: dbg.gyro === 'fake', config: gyroConfig,
       getYaw: () => player.getState().yaw * Math.PI / 180,
       onChange: (s) => { button.set(s); if (s.available) toast?.close(); },
       onFallback: (reason) => {
@@ -120,14 +127,26 @@ if (!dbg.freeze) {
     });
     showStartOverlay(() => gyro.start());
   }
+  // Settings panel (P5.2). FOV / eye height / gyro smoothing apply live; a different quality needs a reload.
+  const touch = matchMedia('(pointer: coarse)').matches;
+  createSettingsPanel({ settings, touch, quality: autoPreset, getGyro: () => gyro });
+  let applied = settings.get();
+  settings.onChange((v) => {
+    if (v.fov !== applied.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
+    if (v.eyeHeight !== applied.eyeHeight) player.setEyeHeight(v.eyeHeight);
+    gyroConfig.smoothing = v.gyroSmoothing;
+    if (resolveQuality({ saved: v.quality, detected: autoPreset }) !== preset && !dbg.quality) location.reload();
+    applied = v;
+    render();
+  });
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
   let last = performance.now();
   const tick = (now) => {
     let moved = false;
     if (spawns) {
       const cam = camera.position;
-      if (mixer.consumeRespawn() || hasFallen(spawns, cam.y)) {
-        player.setPose(sweepPose(nearestSweep(spawns, cam.toArray())));
+      if (mixer.consumeRespawn() || hasFallen(spawns, cam.y, eyeHeight())) {
+        player.setPose(sweepPose(nearestSweep(spawns, cam.toArray()), eyeHeight()));
         moved = true;
       }
     }
@@ -275,8 +294,8 @@ async function init() {
   if (dbg.freeze) return;
   spawns = await loadSpawns();
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
-  if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0)));
-  window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i))); render(); };
+  if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0), eyeHeight()));
+  window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i), eyeHeight())); render(); };
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));

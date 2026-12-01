@@ -4,7 +4,8 @@ export const CONFIG = {
   // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: '2k' = 13 × 16 MB on the GPU,
   // '1k' = 13 × 4 MB. null = keep the glTF's own 512 px whole atlases (13 × 1 MB): phones / quality=low, so the mesh
   // stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the final preset table).
-  meshTexture: { desktop: '2k', mobile: null },
+  // Per quality preset (P5.2): Low keeps the glTF's 512 px atlases, Medium 1k, High 2k.
+  meshTexture: { low: null, medium: '1k', high: '2k' },
   viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: {
     mouseSensitivity: 0.0022, // rad per pixel
@@ -50,4 +51,15 @@ export const CONFIG = {
   // Spatial chunks of the house mesh (cell edge, metres) so frustum culling can skip what is off-screen (render/chunks.js).
   render: { chunkM: 3 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
+  // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
+  settings: {
+    storageKey: 'house-tour.settings',
+    defaults: { mouseSens: 1, touchSens: 1, fov: 60, eyeHeight: 1.32, gyroSmoothing: 0.35, quality: 'auto' },
+    range: { mouseSens: [0.25, 3], touchSens: [0.25, 3], fov: [60, 100], gyroSmoothing: [0.05, 1] },
+    eyeHeights: [1.32, 1.6],
+    // touch device or deviceMemory <= lowMemoryGB -> Low; iPad or an integrated / mobile GPU string -> Medium; else High.
+    // Software renderers (SwiftShader, llvmpipe) are deliberately not in the list: they are CI / VM paths, not weak GPUs.
+    lowMemoryGB: 4,
+    integratedGpuRe: 'Intel|UHD|Iris|Mali|Adreno|PowerVR|Radeon(?:\\(TM\\))?(?: R\\d| Vega \\d+ Graphics| Graphics)|Microsoft Basic',
+  },
 };

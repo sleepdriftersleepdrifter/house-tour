@@ -13,7 +13,7 @@ export function createController(camera, mixer) {
   const vel = new THREE.Vector3();
   let yaw = 0, pitch = 0;
   let body = null; // capsule body once a collision BVH is attached (P2.2)
-  const eye = CONFIG.camera.eyeHeight;
+  let eye = CONFIG.camera.eyeHeight;
 
   const applyRotation = () => {
     if (mixer.absOrientation) {
@@ -83,6 +83,11 @@ export function createController(camera, mixer) {
       }
       if (pitchDeg != null) pitch = pitchDeg * Math.PI / 180;
       applyRotation();
+    },
+    /** Raise / lower the eye above the feet (settings, P5.2); the feet stay where they are. */
+    setEyeHeight(h) {
+      camera.position.y += h - eye;
+      eye = h;
     },
     /** Attach (or detach with null) the collision BVH. The camera's current position becomes the feet. */
     setCollider(bvh) {

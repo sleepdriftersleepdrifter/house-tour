@@ -8,8 +8,8 @@ export async function loadSpawns(url = CONFIG.player.spawnsUrl) {
 }
 
 /** Controller pose that stands the player on sweep `s`'s floor, facing its yaw. */
-export function sweepPose(s) {
-  return { pos: [s.floor[0], s.floor[1] + CONFIG.camera.eyeHeight, s.floor[2]], yawDeg: s.yawDeg, pitchDeg: 0 };
+export function sweepPose(s, eye = CONFIG.camera.eyeHeight) {
+  return { pos: [s.floor[0], s.floor[1] + eye, s.floor[2]], yawDeg: s.yawDeg, pitchDeg: 0 };
 }
 
 /** Sweep closest (3D, eye position) to `pos`. */
@@ -25,6 +25,6 @@ export function nearestSweep(sweeps, pos) {
 export const lowestFloor = (sweeps) => Math.min(...sweeps.map((s) => s.floor[1]));
 
 /** True when the feet are more than fallRescueM below the lowest floor. */
-export function hasFallen(sweeps, camY) {
-  return camY - CONFIG.camera.eyeHeight < lowestFloor(sweeps) - CONFIG.player.fallRescueM;
+export function hasFallen(sweeps, camY, eye = CONFIG.camera.eyeHeight) {
+  return camY - eye < lowestFloor(sweeps) - CONFIG.player.fallRescueM;
 }
