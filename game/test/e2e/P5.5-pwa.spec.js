@@ -169,6 +169,12 @@ const standalone = () => {
     ? { matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
     : orig(q));
 };
+// On touch devices "Tap to start" covers the gear until it is tapped (which is what a player does first).
+async function openMenu(page) {
+  await page.waitForSelector('#settings-toggle', { state: 'attached' });
+  if (await page.locator('#start-overlay').count()) await page.click('#start-overlay');
+  await page.click('#settings-toggle');
+}
 const offerInstall = (page) => page.evaluate(() => {
   window.__prompted = 0;
   const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -179,8 +185,7 @@ const offerInstall = (page) => page.evaluate(() => {
 
 test('P5.5 @portrait Install button appears in the menu when the browser offers an install, and only then', async ({ page }) => {
   await page.goto('/');
-  await page.waitForSelector('#settings-toggle');
-  await page.click('#settings-toggle');
+  await openMenu(page);
   await expect(page.locator('#install-btn')).toBeHidden();
   expect(await offerInstall(page)).toBe(true); // we took over the browser's own prompt
   await expect(page.locator('#install-btn')).toBeVisible();
@@ -196,11 +201,12 @@ test('P5.5 @mobile @portrait running from the home screen (display-mode: standal
   await page.goto('/');
   await page.waitForSelector('#settings-toggle');
   await offerInstall(page);
-  await page.click('#settings-toggle');
+  await expect(page.locator('#start-overlay')).toBeVisible(); // still where the (per-app) iOS gyro permission request happens
+  await openMenu(page);
+  await expect(page.locator('#settings-panel')).toBeVisible();
   await expect(page.locator('#install-btn')).toHaveCount(0);
   await expect(page.locator('#ios-hint')).toHaveCount(0);
   expect(await page.evaluate(() => window.__prompted)).toBe(0);
-  await expect(page.locator('#start-overlay')).toBeVisible(); // still where the (per-app) iOS gyro permission request happens
 });
 
 test.describe('iOS Safari', () => {
