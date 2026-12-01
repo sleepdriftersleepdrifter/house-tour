@@ -1,6 +1,9 @@
 // P5.2: the settings panel changes the live camera, and phones start on the Low preset.
 import { test, expect } from '@playwright/test';
 
+// Two full game loads (load + reload) don't fit Playwright's 30 s default on CI's software GL with 2 workers.
+test.describe.configure({ timeout: 120000 });
+
 test('P5.2 @desktop changing FOV changes the projection matrix and survives a reload', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.__game.ready);
