@@ -125,3 +125,18 @@ test('P4.5 @mobile @portrait 60 s tour on Low: <= 75 MB, never a 2k request', as
   expect(r.twoK).toEqual([]);
   expect(r.st.upgrades).toBe(0);
 });
+
+test('P4.5 @desktop tiles are fetched and decoded in a worker; the house is chunked for culling', async ({ page }) => {
+  await page.goto('/?mode=projection&freeze=1&w=160&h=120');
+  await page.evaluate(() => window.__game.ready);
+  await page.waitForFunction(() => window.__game.projection);
+  const r = await page.evaluate(async () => {
+    const g = window.__game;
+    await g.tiles.get(5, '1k');
+    return { worker: g.tiles.usingWorker(), fetched: g.tiles.stats().tilesFetched, calls: g.stats().calls, tris: g.stats().triangles };
+  });
+  console.log(`P4.5 worker ${r.worker}, tiles fetched ${r.fetched}, last frame ${r.calls} draw calls / ${r.tris} triangles`);
+  expect(r.worker).toBe(true);
+  expect(r.fetched).toBeGreaterThanOrEqual(24);
+  expect(r.tris).toBeLessThan(115743); // frustum culling drops off-screen chunks (the whole house is 115,743)
+});

@@ -137,7 +137,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | done |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | done |
 | P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | done |
-| P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
+| P5.1 | ~~HUD: minimap, floor indicator, help overlay~~ *(dropped by the human: no HUD)* | P2.3, P2.5 | S | done |
 | P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | todo |
 | P5.3 | Production build into `/play/`, ready for Pages | P5.1, P5.2 | S | todo |
 | P5.5 | Installable web app: manifest, icons, service worker, install prompt | P5.3 | S+ | todo |
@@ -789,13 +789,15 @@ screenshot assertion in the harness (section 7).
 - **Steps:** load every active sweep at 1k first and upgrade the #1 sweep to 2k. Downgrade or evict on budget pressure. Prefetch the 1k cubes of the #1 sweep's neighbours when idle.
 - **Done when:** a 60 s scripted tour through 20 sweeps keeps `stats().textureBytes ≤ budget` the whole time, ends with zero un-disposed textures (`renderer.info.memory.textures` returns to its baseline), and the #1 sweep reaches 2k within 1.5 s of arrival on the local dev server. Run the same tour on the `@mobile` project with `?quality=low`: textures stay ≤ 75 MB, no 2k request is ever made, and the WebGL context is never lost (`webglcontextlost` never fires).
 
+- **Follow-up (landed with the P5.1 PR):** in CI the 2k latency was 2.3–3.6 s (passed once at 1470 ms). Cause: under software GL every frame's compositor commit does a `ReadPixels` that waits for the GPU (~50–100 ms per frame, since the whole house was drawn with no culling), so the main thread was blocked about 80% of the tour. Each tile also needed three main-thread turns (fetch, body, decode), each queued behind a frame. Fixes: tiles are fetched and decoded in a worker (`sweeps/tileWorker.js`, bitmaps sent back in batches), and the house mesh is split into 3 m chunks per floor (`render/chunks.js`, `CONFIG.render.chunkM`) so frustum culling works. Locally with 2 of 4 CPUs busy: max 2255 → 942 ms, median 1030 → 140 ms.
+
 ---
 
 ### Phase 5 — Polish and ship (🚀 M3)
 
 | ID | Task | Done when |
 |----|------|-----------|
-| P5.1 | HUD: top-down minimap (floor-sliced mesh outline + sweep dots + player arrow), current floor, help text that depends on the device: desktop "click to play / WASD / Shift / R / Esc", touch "joystick to walk / turn phone or drag to look". On phones, the minimap collapses to a small button so it doesn't cover the view, and nothing overlaps the joystick | e2e on both projects: the HUD shows up in screenshots; the minimap arrow moves with the player; `@mobile`: no HUD element's bounding box intersects the joystick's |
+| P5.1 | **Dropped (human decision):** no HUD, minimap or help overlay. A built version cost enough per frame under software GL to push P4.5's 2k-upgrade latency past 1.5 s in CI; the human decided the game doesn't need it. Nothing to build; later tasks must not assume a HUD exists | — |
 | P5.2 | Settings panel (look sensitivity for mouse / touch, FOV 60–100, eye height 1.32/1.6, gyro on/off + smoothing, quality Low/Med/High → budget + N) saved in `localStorage` (try/catch). **Automatic preset:** touch device or `deviceMemory ≤ 4` → Low. iPad / no dedicated GPU (`WEBGL_debug_renderer_info` hint) → Medium. Otherwise High. A `?quality=` param overrides it | unit: settings round-trip and preset detection for a table of fake user agents / GPU strings; e2e: changing FOV changes the projection matrix; `@mobile` starts on Low |
 | P5.3 | `npm run build` → `/play/` (commit the build output; Pages has no build step). Add a "▶ Walk around in 3D" link to the README. Leave the root `index.html` redirect alone, since it redirects instantly and a link there would never be seen. Going live happens when this PR auto-merges into `main` (§0.1). Pages serves the repo root over HTTPS, which the gyro and service worker require | `play/index.html` loads from a static server rooted at the repo (`npx http-server .`) with no 404s in the console, on both projects; the `play/` folder is < 20 MB |
 | P5.5 | **Installable web app** (card below) | see card |
