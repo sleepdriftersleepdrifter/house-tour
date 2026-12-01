@@ -1,7 +1,7 @@
-// Static server for the production build, shaped like GitHub Pages: /play/ = the build, everything else = the repo root
-// (so ../cdn-1.matterport.com/… resolves). Shared by the P5.3 and P5.5 specs.
-// The committed play/ is what gets tested. CI checks out sparsely (no play/), so there it is built once into a temp dir,
-// which the server mounts at /play/.
+// Static server for the production build, shaped like GitHub Pages: the build is the site root, and the archive
+// (./cdn-1.matterport.com/…) sits next to it. Shared by the P5.3 and P5.5 specs.
+// The build committed at the repo root is what gets tested. CI checks out sparsely (no build output), so there it is built
+// once into a temp dir; the server looks there first and falls back to the repo root for the archive.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,9 +14,12 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
   '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css', '.dam': 'application/octet-stream',
   '.webmanifest': 'application/manifest+json' };
 
-async function resolvePlayDir() {
-  const committed = path.join(root, 'play');
-  if (fs.existsSync(path.join(committed, 'index.html'))) return committed;
+// What `npm run build` writes into the repo root (everything else there is the archive, docs and sources).
+export { BUILD_ENTRIES } from '../../vite-plugins/cleanBuild.js';
+
+async function resolveBuildDir() {
+  // The committed build at the repo root.
+  if (fs.existsSync(path.join(root, 'assets')) && fs.existsSync(path.join(root, 'sw.js'))) return root;
   // One build per test run (workers share the runner as parent); concurrent vite builds can collide.
   const dir = path.join(os.tmpdir(), `house-tour-play-${process.ppid}`);
   const done = dir + '.done';
@@ -28,7 +31,7 @@ async function resolvePlayDir() {
     if (e.code !== 'EEXIST') throw e;
     const t0 = Date.now();
     while (!fs.existsSync(done)) {
-      if (Date.now() - t0 > 60000) throw new Error('timed out waiting for the play/ build in another worker');
+      if (Date.now() - t0 > 60000) throw new Error('timed out waiting for the production build in another worker');
       await new Promise((r) => setTimeout(r, 200));
     }
   }
@@ -40,17 +43,21 @@ async function resolvePlayDir() {
  *   smaller cache cap without rebuilding. Assign `server.sw` to change it while the server runs.
  */
 export async function startProdServer({ sw } = {}) {
-  const playDir = await resolvePlayDir();
-  const state = { sw, playDir, base: '', close: () => {} };
+  const buildDir = await resolveBuildDir();
+  const state = { sw, buildDir, base: '', close: () => {} };
   const server = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const p = u.startsWith('/play/') ? path.join(playDir, u.slice(6)) : path.join(root, u);
-    if (!p.startsWith(root) && !p.startsWith(playDir)) { res.writeHead(403).end(); return; }
-    let f = p;
-    try { if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); } catch { res.writeHead(404).end(); return; }
+    // Build output first, then the repo root (the archive). Both are the same folder for the committed build.
+    const find = (dir) => {
+      const p = path.join(dir, u);
+      if (!p.startsWith(dir)) return null;
+      try { return fs.statSync(p).isDirectory() ? path.join(p, 'index.html') : p; } catch { return null; }
+    };
+    const f = [find(buildDir), find(root)].find((x) => x && fs.existsSync(x));
+    if (!f) { res.writeHead(404).end(); return; }
     fs.readFile(f, (e, buf) => {
       if (e) { res.writeHead(404).end(); return; }
-      if (state.sw && u === '/play/sw.js') buf = Buffer.from(state.sw(buf.toString('utf8')));
+      if (state.sw && u === '/sw.js') buf = Buffer.from(state.sw(buf.toString('utf8')));
       res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }).end(buf);
     });
   });

@@ -40,7 +40,7 @@ test('dam2gltf is idempotent', () => {
   assert.deepEqual([sha(path.join(data, 'house.gltf')), sha(path.join(data, 'house.bin'))], a);
 });
 
-test('glTF validates with 0 errors; every image URI exists (relative to play/data/)', async () => {
+test('glTF validates with 0 errors; every image URI exists (relative to data/ at the site root)', async () => {
   const gltf = fs.readFileSync(path.join(data, 'house.gltf'));
   const bin = fs.readFileSync(path.join(data, 'house.bin'));
   const rep = await validator.validateBytes(new Uint8Array(gltf), {
@@ -54,7 +54,7 @@ test('glTF validates with 0 errors; every image URI exists (relative to play/dat
   assert.ok(j.images.length > 0);
   const uris = [...j.images.map((im) => im.uri), ...j.materials.flatMap((m) => Object.values(m.extras.atlas).flat().map((t) => t.uri))];
   for (const uri of uris) {
-    const p = path.resolve(root, 'play/data', decodeURI(uri));
+    const p = path.resolve(root, 'data', decodeURI(uri));
     assert.ok(fs.existsSync(p), 'missing ' + uri);
   }
 });

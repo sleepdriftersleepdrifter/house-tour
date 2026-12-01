@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 test.describe.configure({ timeout: 120000 });
 
 test('P2.3 @desktop spawn, fall recovery and R key', async ({ page }, info) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex'); // physics test: meshtex keeps frames fast under software GL, so the 1 s recovery is timed on the guard
   await page.evaluate(() => window.__game.ready);
   const player = () => page.evaluate(() => window.__game.getPlayer());
   const sweeps = (await (await page.request.get('/data/spawns.json')).json()).sweeps;

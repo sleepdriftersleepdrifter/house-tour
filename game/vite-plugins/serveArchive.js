@@ -7,7 +7,7 @@ const MIME = {
   '.json': 'application/json', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png',
   '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
 };
-const FOLDERS = ['my.matterport.com', 'cdn-1.matterport.com', 'static.matterport.com'];
+const FOLDERS = ['my.matterport.com', 'cdn-1.matterport.com'];
 
 export function serveArchive() {
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');

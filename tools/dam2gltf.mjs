@@ -12,11 +12,11 @@ const ASSETS = 'cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/ass
 const PREFIX = 'da1a5ccd99d044f586788232864f0004_50k';
 const damPath = path.join(root, ASSETS, PREFIX + '.dam');
 const outDir = path.join(root, 'game/public/data');
-// served as play/data/house.gltf, so the archive is two levels up.
+// served as data/house.gltf at the site root, so the archive is one level up.
 // The glTF image is the material's whole atlas at 512 px (`_texture_jpg_low/<name>.1.jpg`); the high-res atlas is a
 // pyramid of 512 px tiles (see lib/mesh-atlas.mjs), listed per material in `extras.atlas` for the runtime to assemble.
-const lowUri = (material) => `../../${ASSETS}/${PREFIX}_texture_jpg_low/${material.replace(/\.jpg$/, '.1.jpg')}`;
-const highUri = (material) => `../../${ASSETS}/${PREFIX}_texture_jpg_high/${material}`;
+const lowUri = (material) => `../${ASSETS}/${PREFIX}_texture_jpg_low/${material.replace(/\.jpg$/, '.1.jpg')}`;
+const highUri = (material) => `../${ASSETS}/${PREFIX}_texture_jpg_high/${material}`;
 const atlasExtras = (m) => ({ atlas: Object.fromEntries(['1k', '2k'].map((l) => [l, atlasTiles(highUri(m), l)])) });
 
 const { chunks, kinds } = decodeDam(fs.readFileSync(damPath));

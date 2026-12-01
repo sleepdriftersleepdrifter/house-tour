@@ -81,7 +81,7 @@ test('P5.5 sw: install precaches exactly the listed URLs, activate drops old ver
   expect(sw.self.skipped).toBe(true);
 });
 
-test('P5.5 sw: navigations get the cached shell, precached files come from the precache, other requests pass through', async () => {
+test('P5.5 sw: navigations to the app page get the cached shell, precached files come from the precache, other requests pass through', async () => {
   const sw = loadSW();
   await sw.lifecycle('install');
   sw.network.length = 0;
@@ -91,6 +91,9 @@ test('P5.5 sw: navigations get the cached shell, precached files come from the p
   expect((await sw.fetchEvent(sw.request(`${ORIGIN}/play/data/house.bin`))).body).toContain('house.bin');
   expect(sw.network).toEqual([]);
   expect(await sw.fetchEvent(sw.request(`${ORIGIN}/elsewhere/page`, { mode: 'navigate' }))).toBeUndefined(); // outside the scope
+  // Inside the scope but another page (the scope is the whole site, e.g. the /play/ redirect): the network, not the shell.
+  expect(await sw.fetchEvent(sw.request(`${ORIGIN}/play/play/`, { mode: 'navigate' }))).toBeUndefined();
+  expect((await sw.fetchEvent(sw.request(`${ORIGIN}/play/index.html`, { mode: 'navigate' }))).body).toBe(`net:${ORIGIN}/play/index.html`);
   expect(await sw.fetchEvent(sw.request(`${ORIGIN}/play/unknown.json`))).toBeUndefined();
   expect(await sw.fetchEvent(sw.request('https://other.test/x/cdn-1.matterport.com/a.jpg'))).toBeUndefined();
   expect(await sw.fetchEvent(sw.request(A(0), { method: 'POST' }))).toBeUndefined();
@@ -135,7 +138,7 @@ function buildSW({ code = 'console.log(1)', bin = 'bin', tileCap = 3000 } = {}) 
   fs.mkdirSync(path.join(root, 'cdn/tex'), { recursive: true });
   fs.writeFileSync(path.join(root, 'cdn/tex/a.jpg'), 'jpg');
   fs.writeFileSync(path.join(game, 'public/data/house.bin'), bin);
-  fs.writeFileSync(path.join(game, 'public/data/house.gltf'), JSON.stringify({ images: [{ uri: '../../cdn/tex/a.jpg' }] }));
+  fs.writeFileSync(path.join(game, 'public/data/house.gltf'), JSON.stringify({ images: [{ uri: '../cdn/tex/a.jpg' }] }));
   fs.writeFileSync(path.join(game, 'src/sw.js'), '// sw source\n');
   const plugin = emitSW({ tileCap });
   plugin.configResolved({ root: game, publicDir: path.join(game, 'public') });
@@ -156,7 +159,7 @@ test('P5.5 emitSW: unhashed sw.js with the bundle, public files and low-res text
   expect(a.file.fileName).toBe('sw.js');
   expect(a.source.endsWith('// sw source\n')).toBe(true);
   expect(a.build.precache).toEqual(['assets/index-abc.js', 'assets/tileWorker-def.js', 'assets/x.css', 'index.html',
-    'data/house.bin', 'data/house.gltf', '../cdn/tex/a.jpg']);
+    'data/house.bin', 'data/house.gltf', 'cdn/tex/a.jpg']); // sw.js sits at the site root, next to the archive
   expect(a.build.tileCap).toBe(3000);
   expect(a.build.version).toMatch(/^[0-9a-f]{12}$/);
   expect(buildSW().build.version).toBe(a.build.version); // reproducible

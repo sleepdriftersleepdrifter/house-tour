@@ -10,7 +10,7 @@ export function parseDebug(search = location.search) {
     yaw: num(q.get('yaw')),
     pitch: num(q.get('pitch')),
     fov: num(q.get('fov')),
-    mode: q.get('mode') || 'meshtex',
+    mode: q.get('mode') || 'projection',
     sweep: num(q.get('sweep')),
     res: q.get('res'),
     freeze: q.get('freeze') === '1',

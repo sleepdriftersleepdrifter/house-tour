@@ -16,7 +16,7 @@ const WALL_YAW = 180;
 test.describe.configure({ timeout: 120000 });
 
 test('P2.2 @desktop player settles on the floor and a wall stops it', async ({ page }, info) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex'); // physics test: the render mode doesn't matter
   await page.evaluate(() => window.__game.ready);
   const player = () => page.evaluate(() => window.__game.getPlayer());
   // Drop in 0.5 m above the floor, 1 m from the wall (software GL renders few frames per second, so keep

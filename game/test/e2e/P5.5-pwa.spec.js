@@ -19,9 +19,9 @@ test.beforeAll(async () => { server = await startProdServer(); base = server.bas
 test.afterAll(() => server.close());
 test.afterEach(() => { server.sw = undefined; });
 
-/** Load /play/, wait for the game and for the service worker to be active. */
+/** Load the site root, wait for the game and for the service worker to be active. */
 async function open(page, query = '') {
-  await page.goto(`${base}/play/${query}`);
+  await page.goto(`${base}/${query}`);
   await page.evaluate(() => window.__game.ready);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 }
@@ -30,9 +30,9 @@ const precacheName = (page) => page.evaluate(async () => (await caches.keys()).f
 
 // ---- manifest + icons ------------------------------------------------------------------------------------------------
 test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its declared size, one is maskable and respects the safe zone', async ({ page, request }) => {
-  await page.goto(`${base}/play/`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   const href = await page.locator('link[rel=manifest]').getAttribute('href');
-  const manifestUrl = new URL(href, `${base}/play/`).href;
+  const manifestUrl = new URL(href, `${base}/`).href;
   const res = await request.get(manifestUrl);
   expect(res.status()).toBe(200);
   const m = await res.json();
@@ -40,7 +40,7 @@ test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its de
   expect(m.display_override).toEqual(['fullscreen', 'standalone']);
   expect(m.background_color).toMatch(/^#[0-9a-f]{6}$/i);
   expect(m.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
-  expect(new URL(m.start_url, manifestUrl).href).toBe(`${base}/play/`);
+  expect(new URL(m.start_url, manifestUrl).href).toBe(`${base}/`);
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   for (const icon of m.icons) {
     const r = await request.get(new URL(icon.src, manifestUrl).href);
@@ -65,7 +65,7 @@ test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its de
   expect(await meta('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
   expect(await meta('apple-mobile-web-app-title')).toBe('Blue Lick');
   expect(await meta('theme-color')).toMatch(/^#/);
-  const touchIcon = await request.get(new URL(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), `${base}/play/`).href);
+  const touchIcon = await request.get(new URL(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), `${base}/`).href);
   expect(touchIcon.status()).toBe(200);
   expect(PNG.sync.read(await touchIcon.body()).width).toBe(180);
 });
@@ -143,7 +143,7 @@ test('P5.5 @desktop the tile cache never grows past its entry cap during a 30-sw
 });
 
 test('P5.5 @desktop a new build shows "Update available", does not reload by itself, and Reload swaps the caches', async ({ page }) => {
-  await open(page);
+  await open(page, '?mode=meshtex'); // the update flow doesn't depend on the render mode
   const v1 = await precacheName(page);
   await page.evaluate(() => { window.__marker = 'same page'; });
   server.sw = (t) => t.replace(/"version":"[^"]*"/, '"version":"next"'); // "deploy" a new build
@@ -184,7 +184,7 @@ const offerInstall = (page) => page.evaluate(() => {
 });
 
 test('P5.5 @portrait Install button appears in the menu when the browser offers an install, and only then', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await openMenu(page);
   await expect(page.locator('#install-btn')).toBeHidden();
   expect(await offerInstall(page)).toBe(true); // we took over the browser's own prompt
@@ -198,7 +198,7 @@ test('P5.5 @mobile @portrait running from the home screen (display-mode: standal
   await page.addInitScript(standalone);
   await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
   await page.addInitScript((ua) => Object.defineProperty(navigator, 'userAgent', { get: () => ua }), IOS_UA); // would otherwise get the iOS hint
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.waitForSelector('#settings-toggle');
   await offerInstall(page);
   await expect(page.locator('#start-overlay')).toBeVisible(); // still where the (per-app) iOS gyro permission request happens
@@ -212,7 +212,7 @@ test('P5.5 @mobile @portrait running from the home screen (display-mode: standal
 test.describe('iOS Safari', () => {
   test.use({ userAgent: IOS_UA });
   test('P5.5 @mobile @portrait shows the Add-to-Home-Screen hint exactly once', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?mode=meshtex');
     await page.waitForSelector('#settings-toggle');
     await expect(page.locator('#ios-hint')).toHaveCount(T.hintCount);
     await expect(page.locator('#ios-hint')).toContainText('Add to Home Screen');

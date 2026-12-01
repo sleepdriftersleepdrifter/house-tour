@@ -27,10 +27,11 @@ export const CONFIG = {
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)
   },
-  // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to /play/ (and at the dev server root).
+  // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to the build at the site root (and at the
+  // dev server root). './' not '../': on a Pages project site '../' would leave /<repo>/.
   sweepsUrl: './data/sweeps.json',
   calibrationUrl: './data/calibration.json', // tile order, face map and projection convention (P3.3)
-  tiles: { baseUrl: '../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 300, // default = High (4 active + 4 fading-out 1k cubes + one 2k)
+  tiles: { baseUrl: './cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/tiles/', budgetMB: 300, // default = High (4 active + 4 fading-out 1k cubes + one 2k)
     // Per quality preset (P4.5; P5.2 owns the final table): GPU bytes for panorama cubes (1k = 24 MB, 2k = 96 MB) and
     // the largest resolution ever requested. Low (phones) = 3 × 1k, never a 2k request.
     budgetMBByPreset: { low: 75, medium: 200, high: 300 }, maxRes: { low: '1k', medium: '2k', high: '2k' } },

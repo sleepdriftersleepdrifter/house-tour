@@ -6,7 +6,8 @@ const toQuery = (params = {}) =>
 
 /** Load the game with debug params, wait for __game.ready, return a PNG buffer of the page. */
 export async function shot(page, params = {}, { path } = {}) {
-  await page.goto('/?' + toQuery({ freeze: 1, ...params }));
+  // mode=meshtex unless the test asks for another mode: the shot helper predates projection being the default.
+  await page.goto('/?' + toQuery({ freeze: 1, mode: 'meshtex', ...params }));
   await page.evaluate(() => window.__game.ready);
   const buf = await page.screenshot({ path });
   return buf;

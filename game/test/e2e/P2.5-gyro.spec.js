@@ -9,7 +9,7 @@ test.describe.configure({ timeout: 90000 });
 test.use({ deviceScaleFactor: 1 });
 
 const open = async (page, query = '?gyro=fake') => {
-  await page.goto('/' + query);
+  await page.goto('/' + (query ? `${query}&` : '?') + 'mode=meshtex'); // angles, not pixels: the render mode doesn't matter
   await page.evaluate(() => window.__game.ready);
   await page.locator('#start-overlay').tap();
   await expect(page.locator('#start-overlay')).toHaveCount(0);
@@ -134,7 +134,7 @@ test('P2.5 @mobile @portrait iOS-style permission: requested inside the start ta
     };
     window.__permResult = 'denied';
   });
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   await page.locator('#start-overlay').tap();
   await expect(page.locator('#toast')).toContainText('denied');
@@ -164,7 +164,7 @@ test('P2.5 @mobile @portrait iOS-style permission granted: events then drive the
 });
 
 test('P2.5 @desktop no gyro UI on desktop', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   await expect(page.locator('#gyro-toggle')).toHaveCount(0);
 });

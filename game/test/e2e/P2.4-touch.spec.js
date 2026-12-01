@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { touch } from './helpers.js';
 
 const start = async (page) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex'); // input test: the render mode doesn't matter
   await page.evaluate(() => window.__game.ready);
   await page.locator('#start-overlay').tap();
   await expect(page.locator('#start-overlay')).toHaveCount(0);
@@ -82,7 +82,7 @@ test('P2.4 @mobile drag 200px outside joystick turns 50°, two touches work toge
 });
 
 test('P2.4 @desktop no joystick on desktop', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex'); // input test: the render mode doesn't matter
   await page.evaluate(() => window.__game.ready);
   await expect(page.locator('#joystick')).toHaveCount(0);
 });

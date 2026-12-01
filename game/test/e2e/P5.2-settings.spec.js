@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test.describe.configure({ timeout: 120000 });
 
 test('P5.2 @desktop changing FOV changes the projection matrix and survives a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   const get = () => page.evaluate(() => { const p = window.__game.getPlayer(); return { fov: p.fov, projY: p.projY }; });
   const before = await get();
@@ -24,7 +24,7 @@ test('P5.2 @desktop changing FOV changes the projection matrix and survives a re
 });
 
 test('P5.2 @desktop eye height moves the camera up and keeps the feet on the floor', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   const y0 = (await page.evaluate(() => window.__game.getPlayer())).pos[1];
   await page.click('#settings-toggle');
@@ -33,7 +33,7 @@ test('P5.2 @desktop eye height moves the camera up and keeps the feet on the flo
 });
 
 test('P5.2 @desktop the panel closes with Escape and "?quality=" overrides the saved quality', async ({ page }) => {
-  await page.goto('/?quality=medium');
+  await page.goto('/?quality=medium&mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   expect(await page.evaluate(() => window.__game.quality)).toBe('medium');
   await page.click('#settings-toggle');
@@ -42,7 +42,7 @@ test('P5.2 @desktop the panel closes with Escape and "?quality=" overrides the s
 });
 
 test('P5.2 @mobile starts on the Low preset and shows the touch rows', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/?mode=meshtex');
   await page.evaluate(() => window.__game.ready);
   expect(await page.evaluate(() => window.__game.quality)).toBe('low');
   await page.locator('#start-overlay').tap();
