@@ -23,6 +23,9 @@ import { createStreamer } from './sweeps/streamer.js';
 import { parseDebug, installDebug } from './debug.js';
 import { createSettings, detectPreset, deviceFacts, resolveQuality } from './settings.js';
 import { createSettingsPanel } from './ui/settingsPanel.js';
+import { showUpdateToast } from './ui/updateToast.js';
+import { initInstall, requestFullscreenIfInstalled } from './pwa/install.js';
+import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
 const settings = createSettings();
@@ -125,11 +128,13 @@ if (!dbg.freeze) {
           : 'No motion sensor found. Drag to look around instead.');
       },
     });
-    showStartOverlay(() => gyro.start());
+    // Installed app: go fullscreen on this tap (a user gesture). The gyro permission request (iOS asks per app) stays in it too.
+    showStartOverlay(() => { requestFullscreenIfInstalled(); return gyro.start(); });
   }
   // Settings panel (P5.2). FOV / eye height / gyro smoothing apply live; a different quality needs a reload.
   const touch = matchMedia('(pointer: coarse)').matches;
-  createSettingsPanel({ settings, touch, quality: autoPreset, getGyro: () => gyro });
+  const { panel } = createSettingsPanel({ settings, touch, quality: autoPreset, getGyro: () => gyro });
+  initInstall({ panel, showToast, config: { hintKey: CONFIG.pwa.iosHintKey, hintMs: CONFIG.pwa.iosHintMs } });
   let applied = settings.get();
   settings.onChange((v) => {
     if (v.fov !== applied.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
@@ -304,4 +309,6 @@ init().then(async () => {
   // `ready` = the first real frame has been presented (the GPU work above is done), not merely submitted.
   await nextFrame(); await nextFrame();
   markReady();
+  // Offline support (P5.5): production builds only, and after the first frame so the 10 MB precache doesn't compete with loading.
+  if (import.meta.env.PROD) registerServiceWorker({ onUpdate: (reload) => showUpdateToast(reload), checkMs: CONFIG.pwa.updateCheckMs }).catch(() => {});
 });

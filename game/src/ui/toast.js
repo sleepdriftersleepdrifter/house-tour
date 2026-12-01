@@ -1,7 +1,7 @@
 // Dismissible toast, top-centre (the bottom-centre joystick area stays clear).
 import { CONFIG } from '../config.js';
 
-export function showToast(text, parent = document.body) {
+export function showToast(text, parent = document.body, { ms = CONFIG.ui.toastMs } = {}) {
   const el = document.createElement('div');
   el.id = 'toast';
   el.setAttribute('role', 'status');
@@ -18,7 +18,7 @@ export function showToast(text, parent = document.body) {
   x.textContent = '×';
   x.setAttribute('aria-label', 'Dismiss');
   x.style.cssText = 'min-width:32px;min-height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font:600 20px/1 system-ui,sans-serif;pointer-events:auto;touch-action:manipulation';
-  const timer = setTimeout(() => close(), CONFIG.ui.toastMs);
+  const timer = setTimeout(() => close(), ms);
   function close() { clearTimeout(timer); el.remove(); }
   x.addEventListener('click', close);
   el.append(msg, x);

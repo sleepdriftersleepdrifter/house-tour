@@ -83,5 +83,14 @@
     "upgradeMsMax": 1500,
     "lowBudgetMB": 75,
     "arrivalTimeoutMs": 4000
+  },
+  "P5.5": {
+    "nonBlackMin": 0.9,
+    "precacheMBMax": 15,
+    "tourSweeps": 30,
+    "tourStride": 5,
+    "testTileCap": 150,
+    "minTileHits": 24,
+    "hintCount": 1
   }
 }

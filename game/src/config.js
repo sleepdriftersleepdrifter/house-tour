@@ -16,6 +16,9 @@ export const CONFIG = {
     gyro: { smoothing: 0.35, noEventMs: 1000, storageKey: 'house-tour.gyro', minRenderRad: 2e-5 },
   },
   ui: { toastMs: 8000 },
+  // Installable app (P5.5). tileCacheMaxEntries caps the service worker's runtime cache of panorama tiles and high-res
+  // mesh textures (~50 KB each, so ~150 MB), evicted oldest first. updateCheckMs = how often an open page asks for a new sw.js.
+  pwa: { tileCacheMaxEntries: 3000, updateCheckMs: 3600000, iosHintKey: 'house-tour.iosHintSeen', iosHintMs: 15000 },
   player: {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep
