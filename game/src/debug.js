@@ -48,6 +48,8 @@ export function installDebug(ctx, dbg) {
   window.__game = {
     ready,
     debug: dbg,
+    quality: ctx.quality, // the preset in use (P5.2)
+    settings: ctx.settings,
     stats: () => ({
       frame: renderer.info.render.frame,
       calls: renderer.info.render.calls,
@@ -59,8 +61,8 @@ export function installDebug(ctx, dbg) {
     get tiles() { return ctx.tiles; },
     setCamera,
     getPlayer: () => (ctx.player
-      ? { ...ctx.player.getState(), fov: camera.fov, yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }
-      : { pos: camera.position.toArray(), yaw: euler.yaw, pitch: euler.pitch, fov: camera.fov }),
+      ? { ...ctx.player.getState(), fov: camera.fov, projY: camera.projectionMatrix.elements[5], yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }
+      : { pos: camera.position.toArray(), yaw: euler.yaw, pitch: euler.pitch, fov: camera.fov, projY: camera.projectionMatrix.elements[5] }),
     // Real implementation arrives with the sweep manifest (P3.1).
     teleportToSweep: async (i) => { throw new Error(`teleportToSweep(${i}): sweeps not available yet`); },
   };

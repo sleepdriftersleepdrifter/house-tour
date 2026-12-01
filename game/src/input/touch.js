@@ -1,7 +1,7 @@
 // Touch input source: bottom-centre joystick + drag-to-look, routed by touch id (Pointer Events).
 import { CONFIG } from '../config.js';
 
-export function attachTouch(mixer, canvas, joystick) {
+export function attachTouch(mixer, canvas, joystick, { sens = () => 1 } = {}) {
   const J = CONFIG.input.joystick;
   const R = J.basePx / 2;
   let joyId = null, lookId = null, last = null;
@@ -34,7 +34,7 @@ export function attachTouch(mixer, canvas, joystick) {
   const onMove = (e) => {
     if (e.pointerId === joyId) setJoy(e.clientX, e.clientY);
     else if (e.pointerId === lookId) {
-      const s = CONFIG.input.touchLookDegPerPx * Math.PI / 180;
+      const s = CONFIG.input.touchLookDegPerPx * sens() * Math.PI / 180;
       mixer.addLook(-(e.clientX - last.x) * s, -(e.clientY - last.y) * s);
       last = { x: e.clientX, y: e.clientY };
     }
