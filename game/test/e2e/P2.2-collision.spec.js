@@ -35,12 +35,14 @@ test('P2.2 @desktop player settles on the floor and a wall stops it', async ({ p
   }, { timeout: 30000, intervals: [250] }).toBeLessThan(0.5);
   // Keep pushing until the player stops moving (software GL may render only a few frames per second, so a fixed
   // wait can end while it is still walking): two reads 500 ms apart within 1 mm.
-  let prev = Infinity;
+  // Frames are only drawn while the view changes, so "unchanged" can also mean "no frame yet" on a loaded CI box:
+  // require 4 consecutive stable reads (2 s) instead of one.
+  let prev = Infinity, stable = 0;
   await expect.poll(async () => {
     const z = (await player()).pos[2];
-    const still = Math.abs(z - prev) < 0.001;
+    stable = Math.abs(z - prev) < 0.001 ? stable + 1 : 0;
     prev = z;
-    return still;
+    return stable >= 4;
   }, { timeout: 30000, intervals: [500] }).toBe(true);
   await page.keyboard.up('KeyW');
   await page.screenshot({ path: `test-results/${info.project.name}/p2.2-at-wall.png` });
