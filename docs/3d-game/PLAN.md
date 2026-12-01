@@ -137,7 +137,7 @@ row whose **Depends on** tasks are all `done`. Optional rows are skipped unless 
 | P4.3 | Depth cube maps + occlusion test | P4.2 | O | done |
 | P4.4 | Multi-sweep blending + fallback to mesh texture | P4.3 | O | done |
 | P4.5 | Resolution streaming (1k → 2k) + memory budget | P4.4 | S+ | done |
-| P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | todo |
+| P5.1 | HUD: minimap, floor indicator, help overlay | P2.3, P2.5 | S | done |
 | P5.2 | Settings + device-aware quality presets (mobile defaults to Low) | P4.5, P2.5 | S | todo |
 | P5.3 | Production build into `/play/`, ready for Pages | P5.1, P5.2 | S | todo |
 | P5.5 | Installable web app: manifest, icons, service worker, install prompt | P5.3 | S+ | todo |
