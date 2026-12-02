@@ -4,27 +4,35 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { CONFIG } from '../config.js';
 
-/** Merge every mesh under `root` (world space) into one position+index geometry for collision. */
+/** Merge every mesh under `root` (world space) into one position+index geometry for collision. Typed arrays throughout (O10). */
 export function buildCollisionGeometry(root) {
   root.updateMatrixWorld(true);
-  const pos = [];
-  const idx = [];
-  const v = new THREE.Vector3();
+  const meshes = [];
+  let nv = 0, ni = 0;
   root.traverse((o) => {
     if (!o.isMesh) return;
+    meshes.push(o);
+    nv += o.geometry.attributes.position.count;
+    ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+  });
+  const pos = new Float32Array(nv * 3);
+  const idx = new Uint32Array(ni);
+  const v = new THREE.Vector3();
+  let vo = 0, io = 0;
+  for (const o of meshes) {
     const g = o.geometry;
     const p = g.attributes.position;
-    const base = pos.length / 3;
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
-      pos.push(v.x, v.y, v.z);
+      v.toArray(pos, (vo + i) * 3);
     }
-    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
-    else for (let i = 0; i < p.count; i++) idx.push(base + i);
-  });
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[io++] = vo + g.index.getX(i);
+    else for (let i = 0; i < p.count; i++) idx[io++] = vo + i;
+    vo += p.count;
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
   return geo;
 }
 

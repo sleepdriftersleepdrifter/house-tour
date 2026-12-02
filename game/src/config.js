@@ -78,7 +78,9 @@ export const CONFIG = {
   render: { chunkM: 7, chunkMinTris: 3000 },
   // Performance (O7+). depthPrepass: in mode=projection, draw the house depth-only first, then the projection pass with
   // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
-  perf: { depthPrepass: true },
+  // detailDelayMs: how long after `ready` the full-resolution mesh atlas starts streaming in (O10).
+  // uploadSliceMs: a decoded tile batch is uploaded in slices of this many ms, yielding between them (sweeps/tileLoader.js).
+  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 25 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {
