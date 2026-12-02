@@ -114,5 +114,9 @@
       "randomTrapTrapped": 73,
       "randomTrapRaised": 293
     }
+  },
+  "O2": {
+    "sweepsWalkableMin": 162,
+    "buildSecondsMax": 60
   }
 }
