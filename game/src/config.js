@@ -22,7 +22,7 @@ export const CONFIG = {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep
     startPos: [0.06, 1.33, 3.52], walkSpeed: 1.6, runSpeed: 3.2, accel: 10, maxDt: 0.05, maxPitchDeg: 89,
-    // Collision (P2.2). Capsule from the feet up; the camera sits camera.eyeHeight above the feet.
+    // Player body (P2.2). Feet-up circle, walker.js; the camera sits camera.eyeHeight above the feet.
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)
   },
@@ -37,7 +37,7 @@ export const CONFIG = {
   walk: { cellM: 0.05, maxSlopeDeg: 50, stepM: 0.2, clearM: 0.35, headM: 1.8, mergeM: 0.05, seedTolM: 0.15,
     stairMinSlopeDeg: 25, stairMaxSlopeDeg: 60, stairMinRiseM: 0.4, stairMinWidthM: 0.5, stairDirMin: 0.8, stairGrowM: 0.4,
     crackMaxCells: 2, pinholeMaxCells: 4, minBlockCells: 4, minHoleCells: 40, tripodFreeM: 0.35, doorMarginM: 0.02, sdfClampM: 2, sweepSdfMarginM: 0.05,
-    // Runtime walker (O4, player/walker.js). engine: 'capsule' (createBody vs the mesh) or 'walkmap'; ?walk= overrides it.
+    // Runtime walker (O4, player/walker.js; the only collision engine since O5).
     // pushIters = SDF push-outs per move; feet height = mean of the height field at the centre and 4 points footprintM away;
     // on the ground the feet follow the floor down by up to snapDownM per substep (more = a fall under gravity); height
     // samples further than heightTolM from the feet's floor are ignored; moves are split into substeps ≤ maxSubstepM; a
@@ -45,7 +45,7 @@ export const CONFIG = {
     // within unstuckSearchM (cost = distance + unstuckUpCost × climb or unstuckDownCost × drop). The walker's circle is player.radius − sdfBiasM: the SDF measures to
     // the obstacle cell's edge, up to a cell before the surface (measured: walls stop 0.28–0.30 m away at the full radius,
     // the capsule 0.24–0.26 m), so the bias keeps the capsule's clearance.
-    engine: 'capsule', sdfBiasM: 0.04, url: './data/walkmap.json', pushIters: 2, footprintM: 0.12, snapDownM: 0.25, heightTolM: 0.3, maxSubstepM: 0.1,
+    engine: 'walkmap', sdfBiasM: 0.04, url: './data/walkmap.json', pushIters: 2, footprintM: 0.12, snapDownM: 0.25, heightTolM: 0.3, maxSubstepM: 0.1,
     unstuckSearchM: 3, unstuckMarginM: 0.02, unstuckUpCost: 10, unstuckDownCost: 1 },
   // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to the build at the site root (and at the
   // dev server root). './' not '../': on a Pages project site '../' would leave /<repo>/.

@@ -1,7 +1,6 @@
 // Hand-written velocity integrator. Reads only the mixer's intents (no DOM).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { createBody } from './collision.js';
 import { createWalker } from './walker.js';
 
 const _q = new THREE.Quaternion();
@@ -13,8 +12,7 @@ export function createController(camera, mixer) {
   const maxPitch = P.maxPitchDeg * Math.PI / 180;
   const vel = new THREE.Vector3();
   let yaw = 0, pitch = 0;
-  let body = null; // collision body once attached: capsule vs the BVH (P2.2) or walker on the walkmap (O4)
-  let engine = null;
+  let body = null; // walker on the walkmap once attached
   let eye = CONFIG.camera.eyeHeight;
 
   const applyRotation = () => {
@@ -91,18 +89,25 @@ export function createController(camera, mixer) {
       camera.position.y += h - eye;
       eye = h;
     },
-    /**
-     * Attach (or detach with null) the collision: the walker on `walkmap` if given (CONFIG.walk.engine = 'walkmap'),
-     * else the capsule body against `bvh`. The camera's current position becomes the feet.
-     */
-    setCollider(bvh, walkmap = null) {
-      body = walkmap ? createWalker(walkmap) : bvh ? createBody(bvh) : null;
-      engine = body ? (walkmap ? 'walkmap' : 'capsule') : null;
+    /** Attach (or detach with null) the walker on `walkmap`. The camera's current position becomes the feet. */
+    setCollider(walkmap) {
+      body = walkmap ? createWalker(walkmap) : null;
       if (body) body.set(camera.position.x, camera.position.y - eye, camera.position.z);
+    },
+    /**
+     * Respawn / fall guard: put the feet back through the walker's own teleport at the current position. With no room
+     * there (inside a wall or furniture) the walker's unstuck move takes the nearest walkable cell; below the floor the
+     * feet snap up to the height field. The first sweep is not involved.
+     */
+    respawn() {
+      if (!body) return;
+      body.set(camera.position.x, camera.position.y - eye, camera.position.z);
+      vel.set(0, 0, 0);
+      camera.position.set(body.feet.x, body.feet.y + eye, body.feet.z);
     },
     getState: () => ({
       pos: camera.position.toArray(), yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, velocity: vel.toArray(),
-      onGround: body ? body.onGround : null, floorIndex: body ? body.floorIndex() : null, engine,
+      onGround: body ? body.onGround : null, floorIndex: body ? body.floorIndex() : null, engine: body ? 'walkmap' : null,
     }),
   };
 }

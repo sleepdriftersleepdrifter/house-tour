@@ -1,5 +1,5 @@
 // Walkmap walker (OPTIMIZATION §3.1, O4): the player is a circle of radius r on one layer of the walkmap. Same interface
-// as collision.js createBody ({ feet, vy, onGround, step, set, floorIndex }), so the controller only picks the engine.
+// as the old capsule body had ({ feet, vy, onGround, step, set, floorIndex }); the controller drives it.
 // - Move: go to the target, then push out along the SDF gradient where SDF < r (≤ walk.pushIters times). A move that
 //   ends with SDF < r and deeper than where it started is replaced by its slide (the motion projected on the wall's
 //   tangent), else refused. O(1), no triangle loops, nothing order-dependent.

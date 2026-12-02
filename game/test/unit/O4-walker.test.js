@@ -1,5 +1,5 @@
 // O4: the walker on the walkmap (src/player/walker.js). The P2.2 suite runs on it too (P2.2-collision.test.js); here:
-// the walk probe's numbers with --engine walkmap, the unstuck guarantee and layer switching.
+// the walk probe's numbers, the unstuck guarantee and layer switching.
 import { test, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,9 +25,9 @@ test('O4 walkmap reader: sections by (name, layer), sizes match the grid', () =>
 
 // The O4 metric (changed by the human on 2026-12-02: straight lines conflict with solid furniture, decision 1): neighbour
 // walks follow an A* path on the walker's grid; straight-line walks and off-map teleports are report-only.
-test('O4 walk probe with --engine walkmap: every walk with a map path arrives, nothing climbs, nobody trapped', () => {
+test('O4 walk probe: every walk with a map path arrives, nothing climbs, nobody trapped', () => {
   const out = path.join(os.tmpdir(), `o4-walk-${process.pid}.json`);
-  execFileSync(process.execPath, [path.join(root, 'tools/probe-walk.mjs'), '--engine', 'walkmap', '--out', out], { stdio: 'pipe' });
+  execFileSync(process.execPath, [path.join(root, 'tools/probe-walk.mjs'), '--out', out], { stdio: 'pipe' });
   const r = JSON.parse(fs.readFileSync(out, 'utf8'));
   fs.rmSync(out, { force: true });
   const p = r.paths;
@@ -43,6 +43,17 @@ test('O4 walk probe with --engine walkmap: every walk with a map path arrives, n
   expect(r.walks.trapped).toBeLessThanOrEqual(T.walksTrappedMax);
   expect(r.randomTrap.trapped).toBeLessThanOrEqual(T.randomTrappedMax);
   expect(r.randomTrap.raised).toBeLessThanOrEqual(T.randomRaisedMax);
+  // O5: the O1 report values the walker met in O4 are gates now (straight-line blocked counts stay report-only: they
+  // conflict with solid furniture). Step time is CPU in node, not software GL, but only its average is gated: the worst
+  // case is dominated by hypervisor stalls (O4 note).
+  const G = thresholds.O5;
+  expect(p.failed).toBeLessThanOrEqual(G.pathsFailedMax);
+  expect(p.raised).toBeLessThanOrEqual(G.pathsRaisedMax);
+  expect(r.walks.trapped).toBeLessThanOrEqual(G.walksTrappedMax);
+  expect(r.randomTrap.trapped).toBeLessThanOrEqual(G.randomTrappedMax);
+  expect(r.randomTrap.raised).toBeLessThanOrEqual(G.randomRaisedMax);
+  expect(r.offmap.trapped).toBeLessThanOrEqual(G.offmapTrappedMax);
+  expect(r.stepMs.avg).toBeLessThanOrEqual(G.stepAvgMsMax);
 }, 180000);
 
 test('O4 unstuck: a teleport anywhere near a sweep (walls, furniture, below the floor) can walk away', () => {

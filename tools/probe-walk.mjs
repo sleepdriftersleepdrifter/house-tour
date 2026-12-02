@@ -1,5 +1,5 @@
-// O1 + O4: walk probe. Measures how the character body gets around the scanned house.
-// usage: node probe-walk.mjs [--engine capsule|walkmap] [--mode walks|paths|random-trap|offmap|all] [--out out/walk-report.json]
+// O1 + O4 + O5: walk probe. Measures how the walker (the only collision engine since O5) gets around the scanned house.
+// usage: node probe-walk.mjs [--mode walks|paths|random-trap|offmap|all] [--out out/walk-report.json]
 // Deterministic: no wall-clock input except the (reported, never gated) step timing.
 //
 // Modes (O4 metric, changed by the human on 2026-12-02: straight lines conflict with solid furniture, decision 1):
@@ -13,15 +13,13 @@
 //   offmap       report only: the O1 random teleports (down-ray hits near sweeps, on or off the walkable map) and how far
 //                the body ends above the hit after settling (the walker's unstuck move).
 // Raised (all modes): at every step, feet y minus the walkmap floor height under the feet (the highest cell under the
-// footprint, radius walk.footprintM, on the body's layer: walker.layer, or for the capsule the layer whose floor there is
-// nearest below the feet) must stay ≤ 0.10 m.
+// footprint, radius walk.footprintM, on the body's layer walker.layer) must stay ≤ 0.10 m.
 // A walk or state counts once.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from '../game/node_modules/three/build/three.module.js';
 import { createBVH, floorIndexAt } from '../game/src/player/collision.js';
-import { createBody } from '../game/src/player/collision.js';
 import { createWalker, walkGrid } from '../game/src/player/walker.js';
 import { parseWalkmap } from '../game/src/player/walkmap.js';
 import { CONFIG } from '../game/src/config.js';
@@ -29,7 +27,7 @@ import { loadHouseGeometry } from '../game/test/unit/_house.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, v) => (x.startsWith('--') ? [...a, [x.slice(2), v[i + 1]]] : a), []));
-const engine = args.engine ?? 'capsule';
+const engine = 'walkmap';
 const mode = args.mode ?? 'all';
 const outFile = path.resolve(here, args.out ?? 'out/walk-report.json');
 
@@ -46,19 +44,14 @@ const sweeps = JSON.parse(fs.readFileSync(path.join(dataDir, 'sweeps.json'), 'ut
   p: new THREE.Vector3(...s.pos), f: new THREE.Vector3(...s.floor),
 }));
 const by = new Map(sweeps.map((s) => [s.index, s]));
-// The walkmap: the walker's world, the planner's grid and the floor reference for "raised" (for both engines).
+// The walkmap: the walker's world, the planner's grid and the floor reference for "raised" .
 const walkmap = parseWalkmap(fs.readFileSync(path.join(dataDir, 'walkmap.json'), 'utf8'), fs.readFileSync(path.join(dataDir, 'walkmap.bin')));
 const grid = walkGrid(walkmap);
 const { nx, nz, cellM, x0, z0, noHeight } = walkmap;
 const N = nx * nz, NL = grid.layers.length, WALKABLE = walkmap.flags.WALKABLE;
 const sweepLayer = new Map(walkmap.header.sweeps.map((s) => [s.i, s]));
 
-/** Engine factory: every engine returns the body interface { feet, step(dx,dz,dt), set(x,y,z) }. */
-function newBody() {
-  if (engine === 'capsule') return createBody(bvh);
-  if (engine === 'walkmap') return createWalker(walkmap);
-  throw new Error(`unknown engine "${engine}" (capsule | walkmap)`);
-}
+const newBody = () => createWalker(walkmap); // body interface { feet, step(dx,dz,dt), set(x,y,z), layer }
 
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = (v, n = 3) => Math.round(v * 10 ** n) / 10 ** n;
@@ -83,19 +76,12 @@ function footFloor(l, ix, iz) {
   }
   return best === -Infinity ? NaN : best / 1000;
 }
-/** Walkmap floor height (m) under the feet: the highest cell under the footprint on the body's layer (walker), or on
- *  the layer whose floor there is nearest below the feet (capsule). NaN off the map. */
+/** Walkmap floor height (m) under the feet: the highest cell under the footprint on the walker's layer. NaN off the map. */
 function floorUnder(b) {
   const c = cellOf(b.feet.x, b.feet.z);
   if (c < 0) return NaN;
   const ix = c % nx, iz = (c - ix) / nx;
-  if (b.layer !== undefined) return footFloor(b.layer, ix, iz);
-  let best = NaN;
-  for (let l = 0; l < NL; l++) {
-    const h = footFloor(l, ix, iz);
-    if (h <= b.feet.y + 0.05 && !(h <= best)) best = h;
-  }
-  return best;
+  return footFloor(b.layer, ix, iz);
 }
 
 // Climb tracking: `raise.on` is set per walk/state; every step updates the worst rise above the floor.
