@@ -136,6 +136,15 @@
     "randomRaisedMax": 0,
     "teleportStates": 400
   },
+  "O5": {
+    "pathsFailedMax": 0,
+    "pathsRaisedMax": 0,
+    "walksTrappedMax": 0,
+    "randomTrappedMax": 0,
+    "randomRaisedMax": 0,
+    "offmapTrappedMax": 0,
+    "stepAvgMsMax": 0.03
+  },
   "O6": {
     "callsMax": {
       "sweep0": 20,

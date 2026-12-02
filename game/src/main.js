@@ -5,7 +5,7 @@ import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
 import { buildCollisionGeometry, createBVH } from './player/collision.js';
 import { loadWalkmap } from './player/walkmap.js';
-import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
+import { loadSpawns, sweepPose, hasFallen } from './player/spawn.js';
 import { attachTouch } from './input/touch.js';
 import { createJoystick } from './ui/joystick.js';
 import { createGyro } from './input/gyro.js';
@@ -29,8 +29,6 @@ import { initInstall, requestFullscreenIfInstalled } from './pwa/install.js';
 import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
-// Collision engine (O4): CONFIG.walk.engine, or ?walk=capsule|walkmap.
-const walkEngine = ['capsule', 'walkmap'].includes(dbg.walk) ? dbg.walk : CONFIG.walk.engine;
 const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
@@ -97,8 +95,8 @@ async function loadHouse(walkmapP) {
   root.add(...meshes);
   scene.add(root);
   if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(root));
-  // The BVH stays for rays (sweep line of sight, depth cubes) whichever engine moves the player.
-  if (!dbg.freeze) player.setCollider(houseBVH, await walkmapP);
+  // The BVH stays for rays (sweep line of sight, depth cubes) while the walker moves the player.
+  if (!dbg.freeze) player.setCollider(await walkmapP);
   // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
   // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
@@ -149,7 +147,7 @@ if (!dbg.freeze) {
     if (spawns) {
       const cam = camera.position;
       if (mixer.consumeRespawn() || hasFallen(spawns, cam.y, eyeHeight())) {
-        player.setPose(sweepPose(nearestSweep(spawns, cam.toArray()), eyeHeight()));
+        player.respawn();
         moved = true;
       }
     }
@@ -299,9 +297,9 @@ async function initSkybox() {
 
 async function init() {
   // The walkmap (2 MB) loads in parallel with the tiles manifest and the house.
-  // If it fails, the capsule body takes over.
-  const walkmapP = !dbg.freeze && walkEngine === 'walkmap'
-    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, using the capsule body:', e); return null; })
+  // If it fails there is no collision (free flight), and the console says so.
+  const walkmapP = !dbg.freeze
+    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, walking without collision:', e); return null; })
     : Promise.resolve(null);
   await initTiles();
   if (dbg.mode === 'skybox') return initSkybox();
