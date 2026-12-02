@@ -36,6 +36,7 @@ test('O1 perf baseline @desktop', async ({ page }) => {
     return { encodedBodyBytes: enc, requests: n };
   }, readyAt);
 
+  await page.evaluate(() => window.__game.detail); // O10: the full-resolution atlas streams in after `ready`; the poses use it
   const poses = {};
   for (const [name, i] of Object.entries(T.poses)) {
     await page.evaluate((s) => window.__game.teleportToSweep(s), i);
