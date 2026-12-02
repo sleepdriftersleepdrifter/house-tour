@@ -155,13 +155,13 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | done |
 | O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | done |
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | done |
-| O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
+| O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | done |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
-| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | blocked (4 load long tasks > 200 ms remain under SwiftShader: 536 / 718 / 855 ms, all native GL work; the other Done-when items are met) |
+| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
 ```mermaid
@@ -282,13 +282,38 @@ raw layer conflicts are resolved by tripod disc → STAIRS → lowest. Build ≈
 4. Unit tests: the existing P2.2 suite (walls, idle drift, stairs 16→19) passes on the walker, and the probe runs with
    `--engine walkmap`.
 
-**Done when** (all with `--engine walkmap`)
-- Neighbour walks: **blocked ≤ 5 %** (baseline 22 %), **raised > 10 cm = 0** (baseline 115), **trapped = 0**
-  (baseline 3).
-- `random-trap`: 0 trapped, 0 raised.
+**Done when** (all with `--engine walkmap`; metric changed by the human on 2026-12-02: straight lines conflict with solid
+furniture (decision 1))
+- Path walks (`probe-walk.mjs --mode paths`): for every same-floor neighbour pair < 8 m (922 directed walks), an A* path on
+  the walker's grid (WALKABLE, SDF ≥ the walker's radius, 8-connected, |Δh| ≤ stepM, stair layer links), driven by the real
+  walker at walkSpeed. **Walks with a map path that don't arrive = 0**. Pairs with no map path ≤ O3's count of pairs
+  closed at radius r (74), each one listed in the walk report.
+- **Raised = 0** in path walks, straight walks and random-trap. A step is raised if the feet end more than 0.10 m above
+  the walkmap floor under the footprint on the body's layer.
+- `random-trap` (starts on WALKABLE cells): 0 trapped.
+- Straight-line walks and off-map teleports: reported, not gated.
 - Stair path 16→19 passes the P2.2 thresholds. Wall stop distance stays within P2.2's 0.2–0.3 m.
 - `step` ≤ **0.03 ms avg, ≤ 1 ms worst** (baseline 0.20 / 12).
 - e2e P2.2/P2.3/P2.4 pass on `desktop` and `mobile` with `walk.engine = 'walkmap'`.
+
+**Result (done):** `player/walker.js` + `player/walkmap.js`, `?walk=walkmap` (the default stays 'capsule' until O5).
+- **Radius:** the circle is player.radius − `walk.sdfBiasM` (0.04 m). The SDF measures to the obstacle cell's edge: at the
+  full radius walls stopped 0.28–0.30 m away; now they stop 0.24–0.26 m away, like the capsule.
+- **Stairs:** on cells both layers share, the walker uses the larger of the two SDFs.
+- **Teleports:** a teleport without room goes to the nearest cell of the sweep-connected free region and stands on its
+  floor. Climbing costs 10× dropping.
+- **Path walks:** 878 / 922 arrive, 0 fail. 44 walks (22 pairs) have no map path at r = 210 mm, all of them in O3's
+  `closedAtRadius` list.
+- **Raised:** 0 in path walks, straight walks and random-trap.
+- **random-trap:** 2000 states, 0 trapped.
+- **Straight walks (report):** capsule 195 / 922 blocked, walkmap 166. Every one of the 166 lines crosses furniture, a
+  wall, a drop or a passage narrower than r.
+- **Off-map teleports (report):** 639 / 2000 start off the walkable map. 0 end trapped, 2 end > 5 cm above the hit.
+- **`step`:** 0.0004 ms avg; the capsule takes 0.17. It doesn't allocate (110 KB of heap over 1 M steps). 2–9 of the
+  5 M timed steps exceed 1 ms, as many as the hypervisor steal ticks in the same run; the capsule has 1,115 of 424 k.
+- **P2.2 on the walker:** walls stop 0.238–0.259 m away, stairs 16→19 take 2.1 s.
+- **e2e:** P2.2/P2.3/P2.4 pass under both engines on desktop, mobile and mobile-landscape.
+- **Walk report:** [`O4-walk-report.md`](O4-walk-report.md) lists the pairs without a map path and the straight-line walks.
 
 ### O5 — Switch over
 
@@ -375,6 +400,8 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
    back up after 3 s under. It's bounded per preset (`perf.maxDpr`: Low 1.5, Medium 2, High 2). MSAA is off on Low,
    with no replacement (§6).
 3. Still render-on-demand: an idle view renders nothing (the existing behaviour stays tested).
+4. Hide shader-compile stalls (added 2026-12-02, moved from O10): use `KHR_parallel_shader_compile` where available and keep
+   the start overlay / first frame until the programs are linked. Report the remaining program-link long tasks per §3.4.
 
 **Done when**
 - Scripted 20 s walk in `mode=projection` with new sweeps entering: **0 long tasks > 50 ms** after `ready` in the
@@ -395,8 +422,10 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - Main-thread long tasks during load: none > 200 ms (reported for the rest).
 - Bundle size is reported and doesn't grow.
 
-**Result (blocked on one item):** `init()` requests sweeps, calibration, the house (json, bin) and the spawns at once (O4 adds
-`walkmap.bin` to the same `Promise.all`). The collision BVH is built in three-mesh-bvh's own bundled worker script
+*Changed by the human on 2026-12-02: shader-link stalls under SwiftShader are native GPU time, not gated per §3.4; moved to O9.
+The gate is the JS self-time of each load long task (≤ `O10.loadLongTaskJsMsMax`, 200 ms); the full durations are reported.*
+
+**Result (done):** `init()` requests sweeps, calibration, the house (json, bin), the walkmap (O4) and the spawns at once. The collision BVH is built in three-mesh-bvh's own bundled worker script
 (`player/bvhAsync.js`; a serialized BVH would be 2.57 MB, 1.18 roots + 1.39 index, against a 74 ms rebuild in node, so
 it loses). The 512 px whole atlases gate `ready`; the full-resolution tiles stream into a second array after it and replace
 the first (`__game.detail`; frozen test frames wait for it, Low never starts it). The touch / joystick / gyro / start-overlay
@@ -404,12 +433,12 @@ code is a lazy chunk that desktop never loads.
 - **Bytes before `ready`** (O1 method: dev server, desktop = 2k tiles): baseline 24.5 MB / 250 requests, 19.5 MB at the start of O10
   (after O6), now **11.8 MB / 59 requests = 48 %** of the baseline (gate: 60 %). 7.9 MB of that is the unminified dev
   JS (three.js 6 MB), the same in the baseline; the shipped site fetches about 3.7 MB (house 2.4 + atlases 0.65 + JS 0.63).
-- **Main-thread long tasks before `ready`** (SwiftShader, 6 tasks): was 9 including one of 5.5 s; now 55 / 536 / 139 / 718 / ~900 / ~650 ms,
-  **4 are over 200 ms**. A CPU profile shows them as native time: the meshtex program link (~540 ms; the first GL program also
-  pays SwiftShader's start-up), the projection program link (~720 ms) and the first software-GL draw. The JS part (tile upload,
-  program creation) is under 90 ms per task. `KHR_parallel_shader_compile` is missing, so three links synchronously, and a single
-  link can't be split. This is why the item is not met; O9's time-sliced uploads and a cheaper projection shader are the levers.
-  `test-results/perf-load.json` (written by `O10-load.spec.js`) lists every load long task and the phase marks (`o10:*`).
+- **Main-thread long tasks before `ready`** (SwiftShader): was 9 including one of 5.5 s; now 5 to 6, 2 to 4 of them over 200 ms.
+  A CPU profile shows these as native time: the two shader links (~540 and ~720 ms; `KHR_parallel_shader_compile` is missing, so
+  three links synchronously) and the first software-GL draw. Those are not gated (moved to O9, see the card note). The gate is the
+  **JS self-time inside each long task: worst 74 ms** (limit 200). The first-sweep tile upload was the one real JS cost
+  (318 ms in one task); batches are now uploaded in `perf.uploadSliceMs` slices that yield in between.
+  `test-results/perf-load.json` lists every load long task, its JS self-time and the phase marks (`o10:*`).
 - **Bundle:** entry chunk 631,904 → 627,998 B (−3.9 KB); the BVH worker script is a separate 138,471 B classic script that only
   the worker loads, and the `touchSetup` chunk is 5,675 B. Named three imports gain nothing: the namespace is only used with
   static member access, and the bundle already has no geometry / animation classes.

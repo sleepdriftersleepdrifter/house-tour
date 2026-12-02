@@ -5,6 +5,7 @@ import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
 import { buildCollisionGeometry } from './player/collision.js';
 import { createBVHAsync } from './player/bvhAsync.js';
+import { loadWalkmap } from './player/walkmap.js';
 import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
 import { showToast } from './ui/toast.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
@@ -24,6 +25,8 @@ import { initInstall } from './pwa/install.js';
 import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
+// Collision engine (O4): CONFIG.walk.engine, or ?walk=capsule|walkmap.
+const walkEngine = ['capsule', 'walkmap'].includes(dbg.walk) ? dbg.walk : CONFIG.walk.engine;
 const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
@@ -81,7 +84,7 @@ let houseBVH = null;
 // O10: the 512 px whole atlases gate `ready`; the full-resolution tiles (CONFIG.meshTexture[preset]) stream in after it into
 // a second array that replaces the first (`house.detail` resolves once it has). Low keeps the 512 px array for good.
 const setAtlas = (tex) => { house.atlas = tex; for (const m of atlasUsers) m.uniforms.meshMap.value = tex; };
-async function loadHouse() {
+async function loadHouse(walkmapP) {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   const data = await fetchHouse(houseUrl);
   performance.mark('o10:house-fetched');
@@ -110,7 +113,8 @@ async function loadHouse() {
   }
   if (bvhP) houseBVH = await bvhP;
   performance.mark('o10:bvh');
-  if (!dbg.freeze) player.setCollider(houseBVH);
+  // The BVH stays for rays (sweep line of sight, depth cubes) whichever engine moves the player.
+  if (!dbg.freeze) player.setCollider(houseBVH, await walkmapP);
   // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
   // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
@@ -301,12 +305,16 @@ async function initSkybox() {
 }
 
 async function init() {
-  // Everything the first frame needs is requested at once: sweeps + calibration, the house (json, bin, atlases; BVH in a worker)
-  // and the spawns. (O4 adds data/walkmap.bin here.) Debug modes that skip the house don't fetch it.
+  // Everything the first frame needs is requested at once: sweeps + calibration, the house (json, bin, atlases; BVH in a
+  // worker), the walkmap (2 MB; if it fails, the capsule body takes over) and the spawns. Debug modes that skip the house
+  // don't fetch it.
+  const walkmapP = !dbg.freeze && walkEngine === 'walkmap'
+    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, using the capsule body:', e); return null; })
+    : Promise.resolve(null);
   const spawnsP = dbg.freeze || dbg.mode === 'skybox' ? null : loadSpawns();
   spawnsP?.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
   if (dbg.mode === 'skybox') { await initTiles(); return initSkybox(); }
-  await Promise.all([initTiles(), loadHouse(), touchSetup]);
+  await Promise.all([initTiles(), loadHouse(walkmapP), touchSetup]);
   performance.mark('o10:house-loaded');
   if (dbg.mode === 'projection') await initProjection();
   performance.mark('o10:projection');

@@ -1,7 +1,12 @@
-// P2.2: capsule collision against the real house mesh (BVH), gravity, stairs.
-import { test, expect } from 'vitest';
+// P2.2: collision against the real house, gravity, stairs. Runs on both engines (O4): the capsule body against the mesh
+// (BVH) and the walker on the walkmap (CONFIG.walk.engine picks the game's default).
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, expect, describe } from 'vitest';
 import * as THREE from 'three';
 import { createBVH, createBody, floorIndexAt } from '../../src/player/collision.js';
+import { createWalker } from '../../src/player/walker.js';
+import { parseWalkmap } from '../../src/player/walkmap.js';
 import { CONFIG } from '../../src/config.js';
 import thresholds from '../thresholds.json';
 import { loadHouseGeometry, loadSweeps } from './_house.js';
@@ -12,7 +17,9 @@ const sweeps = loadSweeps();
 const by = new Map(sweeps.map((s) => [s.index, s]));
 const DT = 1 / 60;
 
-const newBody = (s) => { const b = createBody(bvh); b.set(s.f.x, s.f.y, s.f.z); return b; };
+const dataDir = path.resolve(import.meta.dirname, '../../public/data');
+const walkmap = parseWalkmap(fs.readFileSync(path.join(dataDir, 'walkmap.json'), 'utf8'), fs.readFileSync(path.join(dataDir, 'walkmap.bin')));
+const ENGINES = { capsule: () => createBody(bvh), walkmap: () => createWalker(walkmap) };
 
 test('P2.2 floor index rule: y < 1.46 -> 0, else 1', () => {
   expect(floorIndexAt(0)).toBe(0);
@@ -53,74 +60,78 @@ function findWall(s, ray) {
   return best;
 }
 
-test('P2.2 (a) walking into a wall for 3 s stops within 0.3 m of it', () => {
-  const ray = new THREE.Ray();
-  const walls = [];
-  for (const s of sweeps) {
-    const w = findWall(s, ray);
-    if (w) walls.push({ s, ...w });
-    if (walls.length === 5) break;
-  }
-  expect(walls.length).toBeGreaterThanOrEqual(3);
-  for (const w of walls) {
-    const b = newBody(w.s);
-    for (let t = 0; t < 3; t += DT) {
-      b.step(w.d.x * CONFIG.player.walkSpeed * DT, w.d.z * CONFIG.player.walkSpeed * DT, DT);
-    }
-    const gap = new THREE.Vector3().subVectors(w.point, b.feet).dot(w.d);
-    console.log(`P2.2 wall: sweep ${w.s.index} wall at ${w.distance.toFixed(2)} m, stopped ${gap.toFixed(3)} m from it`);
-    expect(gap).toBeLessThanOrEqual(T.wallGapMaxM);
-    expect(gap).toBeGreaterThanOrEqual(T.wallGapMinM);
-  }
-});
+for (const [engine, create] of Object.entries(ENGINES)) describe(engine, () => {
+  const newBody = (s) => { const b = create(); b.set(s.f.x, s.f.y, s.f.z); return b; };
 
-test('P2.2 (b) standing at sweep 0 floor point stays put for 5 s', () => {
-  const s = by.get(0);
-  const b = newBody(s);
-  const start = b.feet.clone();
-  let maxDrift = 0;
-  for (let t = 0; t < T.idleSeconds; t += DT) {
+  test(`P2.2 ${engine} (a) walking into a wall for 3 s stops within 0.3 m of it`, () => {
+    const ray = new THREE.Ray();
+    const walls = [];
+    for (const s of sweeps) {
+      const w = findWall(s, ray);
+      if (w) walls.push({ s, ...w });
+      if (walls.length === 5) break;
+    }
+    expect(walls.length).toBeGreaterThanOrEqual(3);
+    for (const w of walls) {
+      const b = newBody(w.s);
+      for (let t = 0; t < 3; t += DT) {
+        b.step(w.d.x * CONFIG.player.walkSpeed * DT, w.d.z * CONFIG.player.walkSpeed * DT, DT);
+      }
+      const gap = new THREE.Vector3().subVectors(w.point, b.feet).dot(w.d);
+      console.log(`P2.2 wall: sweep ${w.s.index} wall at ${w.distance.toFixed(2)} m, stopped ${gap.toFixed(3)} m from it`);
+      expect(gap).toBeLessThanOrEqual(T.wallGapMaxM);
+      expect(gap).toBeGreaterThanOrEqual(T.wallGapMinM);
+    }
+  });
+
+  test(`P2.2 ${engine} (b) standing at sweep 0 floor point stays put for 5 s`, () => {
+    const s = by.get(0);
+    const b = newBody(s);
+    const start = b.feet.clone();
+    let maxDrift = 0;
+    for (let t = 0; t < T.idleSeconds; t += DT) {
+      b.step(0, 0, DT);
+      maxDrift = Math.max(maxDrift, b.feet.distanceTo(start));
+    }
+    console.log(`P2.2 idle: max drift ${maxDrift.toFixed(4)} m, onGround=${b.onGround}`);
+    expect(maxDrift).toBeLessThanOrEqual(T.idleDriftM);
+    expect(b.onGround).toBe(true);
+  });
+
+  // (c) Staircase found from the data: sweep 17 (floor_index 0, floor z 1.02 m) has neighbour 18
+  // (floor_index 1, 1.91 m) – the first neighbouring pair whose floor_index changes along the stairs.
+  // The path 16 -> 17 -> 18 -> 19 climbs from the bottom (16, floor z 0.60) to the top landing (19, 2.90).
+  test(`P2.2 ${engine} (c) scripted walk up the staircase changes floor index 0 -> 1`, () => {
+    const pair = [17, 18];
+    expect(by.get(pair[0]).floorIndex).toBe(0);
+    expect(by.get(pair[1]).floorIndex).toBe(1);
+    expect(by.get(pair[0]).neighbors).toContain(pair[1]);
+    const path = T.stairPath.map((i) => by.get(i));
+    const b = newBody(path[0]);
     b.step(0, 0, DT);
-    maxDrift = Math.max(maxDrift, b.feet.distanceTo(start));
-  }
-  console.log(`P2.2 idle: max drift ${maxDrift.toFixed(4)} m, onGround=${b.onGround}`);
-  expect(maxDrift).toBeLessThanOrEqual(T.idleDriftM);
-  expect(b.onGround).toBe(true);
-});
-
-// (c) Staircase found from the data: sweep 17 (floor_index 0, floor z 1.02 m) has neighbour 18
-// (floor_index 1, 1.91 m) – the first neighbouring pair whose floor_index changes along the stairs.
-// The path 16 -> 17 -> 18 -> 19 climbs from the bottom (16, floor z 0.60) to the top landing (19, 2.90).
-test('P2.2 (c) scripted walk up the staircase changes floor index 0 -> 1', () => {
-  const pair = [17, 18];
-  expect(by.get(pair[0]).floorIndex).toBe(0);
-  expect(by.get(pair[1]).floorIndex).toBe(1);
-  expect(by.get(pair[0]).neighbors).toContain(pair[1]);
-  const path = T.stairPath.map((i) => by.get(i));
-  const b = newBody(path[0]);
-  b.step(0, 0, DT);
-  expect(b.floorIndex()).toBe(0);
-  let t = 0;
-  const speed = CONFIG.player.walkSpeed;
-  for (const target of path.slice(1)) {
-    for (; t < T.stairMaxSeconds; t += DT) {
-      const dx = target.f.x - b.feet.x, dz = target.f.z - b.feet.z, d = Math.hypot(dx, dz);
-      if (d < 0.25) break;
-      b.step(dx / d * speed * DT, dz / d * speed * DT, DT);
+    expect(b.floorIndex()).toBe(0);
+    let t = 0;
+    const speed = CONFIG.player.walkSpeed;
+    for (const target of path.slice(1)) {
+      for (; t < T.stairMaxSeconds; t += DT) {
+        const dx = target.f.x - b.feet.x, dz = target.f.z - b.feet.z, d = Math.hypot(dx, dz);
+        if (d < 0.25) break;
+        b.step(dx / d * speed * DT, dz / d * speed * DT, DT);
+      }
+      expect(t, `never reached sweep ${target.index}`).toBeLessThan(T.stairMaxSeconds);
     }
-    expect(t, `never reached sweep ${target.index}`).toBeLessThan(T.stairMaxSeconds);
-  }
-  const top = path[path.length - 1];
-  console.log(`P2.2 stairs: reached sweep ${top.index} in ${t.toFixed(1)} s, feet y ${b.feet.y.toFixed(2)}, floor ${b.floorIndex()}`);
-  expect(b.floorIndex()).toBe(1);
-  expect(Math.abs(b.feet.y - top.f.y)).toBeLessThanOrEqual(T.stairTopTolM);
-});
+    const top = path[path.length - 1];
+    console.log(`P2.2 stairs: reached sweep ${top.index} in ${t.toFixed(1)} s, feet y ${b.feet.y.toFixed(2)}, floor ${b.floorIndex()}`);
+    expect(b.floorIndex()).toBe(1);
+    expect(Math.abs(b.feet.y - top.f.y)).toBeLessThanOrEqual(T.stairTopTolM);
+  });
 
-test('P2.2 falls under gravity and lands on the floor', () => {
-  const s = by.get(0);
-  const b = createBody(bvh);
-  b.set(s.f.x, s.f.y + 1.0, s.f.z);
-  for (let t = 0; t < 2; t += DT) b.step(0, 0, DT);
-  expect(b.onGround).toBe(true);
-  expect(Math.abs(b.feet.y - s.f.y)).toBeLessThan(0.1);
+  test(`P2.2 ${engine} falls under gravity and lands on the floor`, () => {
+    const s = by.get(0);
+    const b = create();
+    b.set(s.f.x, s.f.y + 1.0, s.f.z);
+    for (let t = 0; t < 2; t += DT) b.step(0, 0, DT);
+    expect(b.onGround).toBe(true);
+    expect(Math.abs(b.feet.y - s.f.y)).toBeLessThan(0.1);
+  });
 });
