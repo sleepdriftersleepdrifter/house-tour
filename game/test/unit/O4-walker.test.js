@@ -23,17 +23,27 @@ test('O4 walkmap reader: sections by (name, layer), sizes match the grid', () =>
   expect(() => parseWalkmap(map.header, new ArrayBuffer(8))).toThrow(/bytes/);
 });
 
-test('O4 walk probe with --engine walkmap: nobody trapped, random teleports never trapped', () => {
+// The O4 metric (changed by the human on 2026-12-02: straight lines conflict with solid furniture, decision 1): neighbour
+// walks follow an A* path on the walker's grid; straight-line walks and off-map teleports are report-only.
+test('O4 walk probe with --engine walkmap: every walk with a map path arrives, nothing climbs, nobody trapped', () => {
   const out = path.join(os.tmpdir(), `o4-walk-${process.pid}.json`);
   execFileSync(process.execPath, [path.join(root, 'tools/probe-walk.mjs'), '--engine', 'walkmap', '--out', out], { stdio: 'pipe' });
   const r = JSON.parse(fs.readFileSync(out, 'utf8'));
   fs.rmSync(out, { force: true });
-  console.log(`O4 probe: blocked ${r.walks.blocked}/${r.walks.walks}, raised ${r.walks.raised}, trapped ${r.walks.trapped}; random trapped ${r.randomTrap.trapped}, raised ${r.randomTrap.raisedOver5cm}; step ${r.stepMs.avg} / ${r.stepMs.worst} ms`);
+  const p = r.paths;
+  console.log(`O4 probe: paths ${p.arrived} arrived, ${p.failed} failed, ${p.noPathWalks} walks / ${p.noPathPairs} pairs without a map path (r = ${p.radiusMm} mm), raised ${p.raised}; ` +
+    `straight (report) blocked ${r.walks.blocked}/${r.walks.walks}, raised ${r.walks.raised}, trapped ${r.walks.trapped}; random trapped ${r.randomTrap.trapped}, raised ${r.randomTrap.raised}; ` +
+    `offmap (report) ${r.offmap.offWalkableMap}/${r.offmap.states} off the map, trapped ${r.offmap.trapped}; step ${r.stepMs.avg} / ${r.stepMs.worst} ms (${r.stepMs.over1ms} of ${r.stepMs.steps} > 1 ms)`);
+  expect(p.walks).toBe(922);
+  expect(p.failed, JSON.stringify(p.failedWalks)).toBeLessThanOrEqual(T.pathsFailedMax);
+  expect(p.noPathPairs, p.noPathList.join(' ')).toBeLessThanOrEqual(T.pathsNoPathPairsMax);
+  expect(p.noPathNotInO3ClosedAtRadius).toEqual([]); // every unconnected pair is one O3 already reported closed at radius r
+  expect(p.raised, p.raisedWalks.join(' ')).toBeLessThanOrEqual(T.pathsRaisedMax);
+  expect(r.walks.raised).toBeLessThanOrEqual(T.walksRaisedMax);
   expect(r.walks.trapped).toBeLessThanOrEqual(T.walksTrappedMax);
-  expect(r.walks.blocked).toBeLessThanOrEqual(T.walksBlockedMax);
   expect(r.randomTrap.trapped).toBeLessThanOrEqual(T.randomTrappedMax);
-  expect(r.randomTrap.raisedOver5cm).toBeLessThanOrEqual(T.randomRaisedMax);
-}, 120000);
+  expect(r.randomTrap.raised).toBeLessThanOrEqual(T.randomRaisedMax);
+}, 180000);
 
 test('O4 unstuck: a teleport anywhere near a sweep (walls, furniture, below the floor) can walk away', () => {
   const w = createWalker(map);

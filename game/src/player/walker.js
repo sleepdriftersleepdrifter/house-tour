@@ -12,6 +12,16 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { floorIndexAt } from './collision.js';
 
+/**
+ * The grid the walker moves on, for planners and probes (tools/probe-walk.mjs --mode paths): the stair-merged layers
+ * ({ h, f, sdf }), the sweep-connected free region per layer (`roomy`), the walker's radius against the SDF (rMm) and
+ * the step height (stepMm). Same rules as createWalker.
+ */
+export function walkGrid(map, cfg = CONFIG.player, wcfg = CONFIG.walk) {
+  const rMm = Math.round((cfg.radius - wcfg.sdfBiasM) * 1000), stepMm = Math.round(wcfg.stepM * 1000);
+  return { ...prepare(map, rMm, stepMm), rMm, stepMm };
+}
+
 export function createWalker(map, cfg = CONFIG.player, wcfg = CONFIG.walk) {
   const { nx, nz, cellM, x0, z0, noHeight } = map;
   const F = map.flags;
@@ -174,6 +184,8 @@ export function createWalker(map, cfg = CONFIG.player, wcfg = CONFIG.walk) {
     if (!best) return false;
     setLayer(best.l);
     feet.x = x0 + (best.ix + 0.5) * cellM; feet.z = z0 + (best.iz + 0.5) * cellM;
+    feet.y = layers[best.l].h[best.iz * nx + best.ix] * 0.001; // stand on that floor (a sideways move is not a fall)
+    body.vy = 0; body.onGround = true;
     return true;
   }
 

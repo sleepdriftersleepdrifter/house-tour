@@ -127,10 +127,13 @@
     "wallNearM": 0.3
   },
   "O4": {
+    "pathsFailedMax": 0,
+    "pathsNoPathPairsMax": 22,
+    "pathsRaisedMax": 0,
     "walksTrappedMax": 0,
-    "walksBlockedMax": 166,
+    "walksRaisedMax": 0,
     "randomTrappedMax": 0,
-    "randomRaisedMax": 2,
+    "randomRaisedMax": 0,
     "teleportStates": 400
   },
   "O6": {
