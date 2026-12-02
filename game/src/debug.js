@@ -20,6 +20,7 @@ export function parseDebug(search = location.search) {
     quality: q.get('quality'),
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
+    walk: q.get('walk'), // collision engine override (O4): 'capsule' | 'walkmap'
   };
 }
 

@@ -4,6 +4,7 @@ import { createMixer } from './input/mixer.js';
 import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
 import { buildCollisionGeometry, createBVH } from './player/collision.js';
+import { loadWalkmap } from './player/walkmap.js';
 import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
 import { attachTouch } from './input/touch.js';
 import { createJoystick } from './ui/joystick.js';
@@ -28,6 +29,8 @@ import { initInstall, requestFullscreenIfInstalled } from './pwa/install.js';
 import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
+// Collision engine (O4): CONFIG.walk.engine, or ?walk=capsule|walkmap.
+const walkEngine = ['capsule', 'walkmap'].includes(dbg.walk) ? dbg.walk : CONFIG.walk.engine;
 const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
@@ -81,7 +84,7 @@ resize();
 const meshes = [];
 const house = { meshtex: null, atlas: null, uvStep: 1 };
 let houseBVH = null;
-async function loadHouse() {
+async function loadHouse(walkmapP) {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   const data = await fetchHouse(houseUrl);
   // The 13 atlases as one texture array: 512 px on Low (CONFIG.meshTexture), the full-resolution tiles above it.
@@ -94,7 +97,8 @@ async function loadHouse() {
   root.add(...meshes);
   scene.add(root);
   if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(root));
-  if (!dbg.freeze) player.setCollider(houseBVH);
+  // The BVH stays for rays (sweep line of sight, depth cubes) whichever engine moves the player.
+  if (!dbg.freeze) player.setCollider(houseBVH, await walkmapP);
   // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
   // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
@@ -294,9 +298,14 @@ async function initSkybox() {
 }
 
 async function init() {
+  // The walkmap (2 MB) loads in parallel with the tiles manifest and the house.
+  // If it fails, the capsule body takes over.
+  const walkmapP = !dbg.freeze && walkEngine === 'walkmap'
+    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, using the capsule body:', e); return null; })
+    : Promise.resolve(null);
   await initTiles();
   if (dbg.mode === 'skybox') return initSkybox();
-  await loadHouse();
+  await loadHouse(walkmapP);
   if (dbg.mode === 'projection') await initProjection();
   if (dbg.freeze) return;
   spawns = await loadSpawns();

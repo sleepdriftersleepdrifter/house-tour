@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createBody } from './collision.js';
+import { createWalker } from './walker.js';
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -12,7 +13,8 @@ export function createController(camera, mixer) {
   const maxPitch = P.maxPitchDeg * Math.PI / 180;
   const vel = new THREE.Vector3();
   let yaw = 0, pitch = 0;
-  let body = null; // capsule body once a collision BVH is attached (P2.2)
+  let body = null; // collision body once attached: capsule vs the BVH (P2.2) or walker on the walkmap (O4)
+  let engine = null;
   let eye = CONFIG.camera.eyeHeight;
 
   const applyRotation = () => {
@@ -89,14 +91,18 @@ export function createController(camera, mixer) {
       camera.position.y += h - eye;
       eye = h;
     },
-    /** Attach (or detach with null) the collision BVH. The camera's current position becomes the feet. */
-    setCollider(bvh) {
-      body = bvh ? createBody(bvh) : null;
+    /**
+     * Attach (or detach with null) the collision: the walker on `walkmap` if given (CONFIG.walk.engine = 'walkmap'),
+     * else the capsule body against `bvh`. The camera's current position becomes the feet.
+     */
+    setCollider(bvh, walkmap = null) {
+      body = walkmap ? createWalker(walkmap) : bvh ? createBody(bvh) : null;
+      engine = body ? (walkmap ? 'walkmap' : 'capsule') : null;
       if (body) body.set(camera.position.x, camera.position.y - eye, camera.position.z);
     },
     getState: () => ({
       pos: camera.position.toArray(), yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, velocity: vel.toArray(),
-      onGround: body ? body.onGround : null, floorIndex: body ? body.floorIndex() : null,
+      onGround: body ? body.onGround : null, floorIndex: body ? body.floorIndex() : null, engine,
     }),
   };
 }

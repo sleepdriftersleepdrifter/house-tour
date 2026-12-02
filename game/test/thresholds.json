@@ -126,6 +126,16 @@
     "routesKeptAtRadiusMin": 363,
     "wallNearM": 0.3
   },
+  "O4": {
+    "pathsFailedMax": 0,
+    "pathsNoPathPairsMax": 22,
+    "pathsRaisedMax": 0,
+    "walksTrappedMax": 0,
+    "walksRaisedMax": 0,
+    "randomTrappedMax": 0,
+    "randomRaisedMax": 0,
+    "teleportStates": 400
+  },
   "O6": {
     "callsMax": {
       "sweep0": 20,
