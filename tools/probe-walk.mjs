@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from '../game/node_modules/three/build/three.module.js';
 import { createBVH, floorIndexAt } from '../game/src/player/collision.js';
 import { createBody } from '../game/src/player/collision.js';
+import { createWalker } from '../game/src/player/walker.js';
+import { parseWalkmap } from '../game/src/player/walkmap.js';
 import { CONFIG } from '../game/src/config.js';
 import { loadHouseGeometry } from '../game/test/unit/_house.js';
 
@@ -29,10 +31,16 @@ const sweeps = JSON.parse(fs.readFileSync(path.join(here, '../game/public/data/s
 }));
 const by = new Map(sweeps.map((s) => [s.index, s]));
 
+const dataDir = path.join(here, '../game/public/data');
+const walkmap = engine === 'walkmap'
+  ? parseWalkmap(fs.readFileSync(path.join(dataDir, 'walkmap.json'), 'utf8'), fs.readFileSync(path.join(dataDir, 'walkmap.bin')))
+  : null;
+
 /** Engine factory: every engine returns the body interface { feet, step(dx,dz,dt), set(x,y,z) }. */
 function newBody() {
   if (engine === 'capsule') return createBody(bvh);
-  throw new Error(`engine "${engine}" is not available yet (O4 adds walkmap)`);
+  if (engine === 'walkmap') return createWalker(walkmap);
+  throw new Error(`unknown engine "${engine}" (capsule | walkmap)`);
 }
 
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -161,7 +169,7 @@ const report = { engine, generatedBy: 'tools/probe-walk.mjs' };
 if (mode === 'walks' || mode === 'all') {
   report.walks = runWalks();
   report.tripod = runTripod();
-  report.stepMs = { avg: round(Number(stepNs) / stepCount / 1e6), worst: round(Number(stepWorstNs) / 1e6, 1), note: 'wall-clock, informational only' };
+  report.stepMs = { avg: round(Number(stepNs) / stepCount / 1e6, 4), worst: round(Number(stepWorstNs) / 1e6, 1), note: 'wall-clock, informational only' };
 }
 if (mode === 'random-trap' || mode === 'all') report.randomTrap = runRandomTrap();
 
