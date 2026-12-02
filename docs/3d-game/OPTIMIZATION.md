@@ -155,7 +155,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | done |
 | O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | done |
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | done |
-| O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
+| O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | blocked (walker done, but neighbour walks blocked 166/922 = 18 % > 5 %: every one has furniture/wall/drop or a < r passage on its straight line, see O4-blocked-walks.md; random-trap raised 2 ≠ 0, walks raised 12 ≠ 0, all stair/step climbs toward a higher target) |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
@@ -289,6 +289,19 @@ raw layer conflicts are resolved by tripod disc → STAIRS → lowest. Build ≈
 - Stair path 16→19 passes the P2.2 thresholds. Wall stop distance stays within P2.2's 0.2–0.3 m.
 - `step` ≤ **0.03 ms avg, ≤ 1 ms worst** (baseline 0.20 / 12).
 - e2e P2.2/P2.3/P2.4 pass on `desktop` and `mobile` with `walk.engine = 'walkmap'`.
+
+**Result (blocked, for a human to decide):** `player/walker.js` + `player/walkmap.js`, `?walk=walkmap` (default stays
+'capsule'). Circle r = player.radius − `walk.sdfBiasM` (0.04 m: the SDF measures to the obstacle cell's edge; at the full
+radius walls stopped 0.28–0.30 m away, now 0.24–0.26 m like the capsule). On cells both layers share (stairs) the walker uses
+the larger of the two SDFs; teleports without room go to the nearest cell of the sweep-connected free region (climbing costs
+10× dropping). Probe, capsule → walkmap: blocked 195 → 166 / 922, raised 102 → 12, trapped 3 → 0; random-trap trapped 68 → 0,
+raised 293 → 2; `step` 0.17 / 6.1 ms → 0.0004 / 0.3 ms. P2.2 on the walker: walls 0.238–0.259 m, stairs 16→19 in 2.1 s. e2e
+P2.2/P2.3/P2.4 pass under both engines on desktop, mobile and mobile-landscape. **Not met:** blocked ≤ 5 %. The probe steers
+in a straight line, and all 166 lines cross a real obstacle (131 furniture, 19 walls, 6 drops) or a passage narrower than the
+circle (10). The capsule passes 43 of them, by climbing onto furniture. Per-walk table: [`O4-blocked-walks.md`](O4-blocked-walks.md).
+Also not met: raised = 0. The 12 raised walks all head for a sweep higher than the start (stairs, or a 15 cm step at sweeps
+9–11), and the 2 random-trap states are spots off the walkable map where the nearest floor with room is 7–10 cm higher. Options: steer the probe
+along a path (e.g. A* on the SDF) instead of a straight line; measure "raised" against the higher end of the walk; or accept.
 
 ### O5 — Switch over
 
