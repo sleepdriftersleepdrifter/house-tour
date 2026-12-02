@@ -16,6 +16,7 @@ import { createProjectionMaterial, panoMatrix } from './render/projectionMateria
 import { loadAtlasArray } from './render/meshAtlas.js';
 import { fetchHouse, buildHouseMeshes, createMeshTexMaterial } from './render/house.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
+import { createDepthPrepass } from './render/depthPrepass.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
@@ -49,7 +50,9 @@ if (dbg.freeze) {
   player.setPose({ pos: CONFIG.player.startPos, yawDeg: 0, pitchDeg: 0 });
 }
 
-const render = () => renderer.render(scene, camera);
+// The frame. initProjection swaps in the depth pre-pass (O7), which draws the house twice: depth-only, then EQUAL.
+const passes = { prepass: null };
+const render = () => (passes.prepass ? passes.prepass.render() : renderer.render(scene, camera));
 
 function resize() {
   const w = dbg.w || innerWidth, h = dbg.h || innerHeight;
@@ -176,6 +179,10 @@ async function initProjection() {
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
   const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
   const setMeshtex = (on) => { for (const m of meshes) m.material = on ? house.meshtex : proj.material; };
+  passes.prepass = createDepthPrepass({
+    renderer, scene, camera, meshtex: house.meshtex, projection: proj.material,
+    mainMaterial: () => meshes[0]?.material, enabled: CONFIG.perf.depthPrepass,
+  });
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
   const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {
@@ -257,6 +264,10 @@ async function initProjection() {
     setOcclusion: (on) => { proj.setOcclusion(on); render(); },
     depthStats: () => depths.stats(),
     programs: () => renderer.info.programs.length,
+    // O7: depth pre-pass toggle and the debug overdraw counter (shaded fragments / covered pixels of the main pass).
+    setPrepass: (on) => { passes.prepass.enabled = on; render(); },
+    prepassActive: () => passes.prepass.active,
+    overdraw: (opts) => passes.prepass.countOverdraw(opts),
     calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
   };
 }

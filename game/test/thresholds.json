@@ -128,5 +128,9 @@
     "programsMax": 3,
     "houseBinBytesMax": 2500000,
     "chunksMax": 20
+  },
+  "O7": {
+    "overdrawMax": 1.05,
+    "imageDiffFracMax": 0
   }
 }

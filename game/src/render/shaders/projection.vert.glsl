@@ -6,6 +6,9 @@ uniform float uvStep;
 varying vec3 vWorld;
 varying vec2 vUv;
 varying float vLayer;
+// O7: the depth pre-pass and the EQUAL projection pass are different programs over this same source; invariance makes the
+// compiler produce bit-identical depths in both (without it, SwiftShader optimizes them differently and EQUAL fails).
+invariant gl_Position;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
