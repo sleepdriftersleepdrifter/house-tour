@@ -119,7 +119,8 @@ test('P5.5 @desktop service worker precaches the shell (no panoramas), controls 
 test('P5.5 @desktop the tile cache never grows past its entry cap during a 30-sweep tour', async ({ page }) => {
   // The cap is injected at build time; ship a small one so 30 sweeps overflow it.
   server.sw = (t) => t.replace(/"tileCap":\d+/, `"tileCap":${T.testTileCap}`);
-  await open(page, '?mode=projection');
+  // A small canvas: the test counts cached tiles, not pixels, and full-size projection frames dominate its run time.
+  await open(page, '?mode=projection&w=160&h=120');
   await page.reload();
   await page.evaluate(() => window.__game.ready);
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);

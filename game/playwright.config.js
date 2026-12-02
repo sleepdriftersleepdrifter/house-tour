@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// `npm run check:ci` sets SKIP_SLOW=1 to leave out @slow tests. The filter has to live in each project: a project's own
+// grepInvert replaces the CLI's --grep-invert instead of adding to it, so `--grep-invert @slow` did nothing here.
+const skipSlow = process.env.SKIP_SLOW ? [/@slow/] : [];
+
 export default defineConfig({
   testDir: './test/e2e',
   outputDir: './test-results',
@@ -10,13 +14,13 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'desktop', grepInvert: /@mobile|@serial/, use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
-    { name: 'mobile', grepInvert: /@desktop|@serial/, use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', grepInvert: [/@mobile|@serial/, ...skipSlow], use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
+    { name: 'mobile', grepInvert: [/@desktop|@serial/, ...skipSlow], use: { ...devices['Pixel 7'] } },
     // Landscape only runs layout-dependent tests; @portrait marks the ones where orientation doesn't matter.
-    { name: 'mobile-landscape', grepInvert: /@desktop|@portrait|@serial/, use: { ...devices['Pixel 7 landscape'] } },
+    { name: 'mobile-landscape', grepInvert: [/@desktop|@portrait|@serial/, ...skipSlow], use: { ...devices['Pixel 7 landscape'] } },
     // Wall-clock latency tests (@serial, desktop viewport) wait for every other project, so no other worker is
     // competing for the CPU while they time something. Software GL makes them 2x slower otherwise.
-    { name: 'desktop-serial', grep: /@serial/, dependencies: ['desktop', 'mobile', 'mobile-landscape'], use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
+    { name: 'desktop-serial', grep: /@serial/, grepInvert: skipSlow, dependencies: ['desktop', 'mobile', 'mobile-landscape'], use: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } },
   ],
   webServer: { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
 });

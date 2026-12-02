@@ -8,7 +8,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test --reporter=line --trace off",
     "check": "npm run test && npm run test:e2e",
-    "check:ci": "npm run test && playwright test --reporter=line --trace off --grep-invert @slow",
+    "check:ci": "npm run test && SKIP_SLOW=1 playwright test --reporter=line --trace off",
     "check:quick": "node scripts/check-quick.mjs"
   },
   "dependencies": {
