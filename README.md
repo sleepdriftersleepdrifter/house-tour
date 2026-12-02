@@ -12,4 +12,4 @@ The GitHub Pages site opens straight into the 3D walkthrough. The original Matte
 (it is still in the git history, up to commit `ea93f91b`). Old `/play/` links redirect to the site root.
 
 We're turning this into a free-roam 3D walkthrough (WASD + mouse look) on the real scanned geometry, with the original panoramas projection-mapped onto the walls.
-See the plan, diagrams and status board in **[docs/3d-game/PLAN.md](docs/3d-game/PLAN.md)**. Agents start with [CLAUDE.md](CLAUDE.md).
+See the plan, diagrams and status board in **[docs/3d-game/PLAN.md](docs/3d-game/PLAN.md)**. The next phase (collision fixes and performance) is in **[docs/3d-game/OPTIMIZATION.md](docs/3d-game/OPTIMIZATION.md)**. Agents start with [CLAUDE.md](CLAUDE.md).
