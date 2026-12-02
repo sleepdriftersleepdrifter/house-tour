@@ -114,5 +114,15 @@
       "randomTrapTrapped": 73,
       "randomTrapRaised": 293
     }
+  },
+  "O6": {
+    "callsMax": {
+      "sweep0": 20,
+      "upstairs": 5,
+      "stairs": 42
+    },
+    "programsMax": 3,
+    "houseBinBytesMax": 2500000,
+    "chunksMax": 20
   }
 }

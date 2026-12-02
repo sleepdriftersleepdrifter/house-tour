@@ -1,7 +1,8 @@
 // Projection material (P4.1; v0 was the P3.3 prototype). Every surface point is coloured by a sweep's cube map in the
 // direction (point - sweep position), turned into the sweep's lookup frame by `panoMat` (world -> sweep-local, with the
 // P3.3 calibration baked in). Uniforms are arrays sized by the quality preset's N (slots), ready for sweep selection
-// (P4.2), occlusion (P4.3: per-slot depth cubes, see depthCubes.js) and blending (P4.4: blender.js drives the slot weights). Shared pano uniforms + one material per mesh texture (meshMap fallback).
+// (P4.2), occlusion (P4.3: per-slot depth cubes, see depthCubes.js) and blending (P4.4: blender.js drives the slot weights). O6: one material for the whole house; the mesh texture fallback (meshMap)
+// is the atlas texture array, sampled by the vertex's layer.
 import * as THREE from 'three';
 import vertexShader from './shaders/projection.vert.glsl?raw';
 import fragmentTemplate from './shaders/projection.frag.glsl?raw';
@@ -57,10 +58,10 @@ export const fragmentShaderFor = (slots) => `${distanceChunk}\n${fragmentTemplat
 /**
  * @param slots  N, the number of sweeps the preset projects at once (CONFIG.projection.slots[preset]).
  * @param depthFormat 'float' | 'rgba8': how the depth cubes (P4.3) store distance (a compile-time define).
- * `materialFor(meshtexMaterial)` gives the projection material for one mesh texture; all of them share the pano uniforms,
- * so `setSlot`/`setSweep`/`setConvention` change every material at once without recompiling (one shared program).
+ * @param meshMap the mesh texture array (render/meshAtlas.js), @param uvStep house.json's UV grid step.
+ * `material` is the one projection material: `setSlot`/`setSweep`/`setConvention` only change uniforms (never recompile).
  */
-export function createProjectionMaterial({ slots = 1, depthFormat = 'float' } = {}) {
+export function createProjectionMaterial({ slots = 1, depthFormat = 'float', meshMap = null, uvStep = 1 } = {}) {
   const shared = {
     panoMap: { value: new Array(slots).fill(null) },
     panoPos: { value: Array.from({ length: slots }, () => new THREE.Vector3()) },
@@ -72,28 +73,19 @@ export function createProjectionMaterial({ slots = 1, depthFormat = 'float' } = 
     biasPerM: { value: CONFIG.depth.biasPerM },
     normalPow: { value: CONFIG.blend.normalPow },
     fallbackEps: { value: CONFIG.blend.fallbackEps },
+    meshMap: { value: meshMap },
+    uvStep: { value: uvStep },
   };
-  const defines = depthDefines(depthFormat === 'rgba8');
-  const fragmentShader = fragmentShaderFor(slots);
+  const material = new THREE.ShaderMaterial({
+    name: 'ProjectionMaterial', vertexShader, fragmentShader: fragmentShaderFor(slots), defines: depthDefines(depthFormat === 'rgba8'),
+    side: THREE.DoubleSide, uniforms: shared,
+  });
   const quats = new Array(slots).fill(null);
   let convention = CALIBRATION;
-  const materials = new Map();
-
-  const materialFor = (meshtex) => {
-    if (!materials.has(meshtex)) {
-      materials.set(meshtex, new THREE.ShaderMaterial({
-        name: 'ProjectionMaterial', vertexShader, fragmentShader, defines, side: THREE.DoubleSide,
-        uniforms: { ...shared, meshMap: { value: meshtex?.map ?? null } },
-      }));
-    }
-    return materials.get(meshtex);
-  };
 
   const api = {
     slots,
-    materialFor,
-    /** A standalone material (no mesh texture), e.g. for tests. */
-    get material() { return materialFor(null); },
+    material,
     /**
      * Puts `sweep` (sweeps.json entry: Y-up pos + quat) with its CubeTexture into slot k. weight 0 disables the slot.
      * `depth` = the sweep's depth cube (P4.3). A slot without one is never occluded (empty texels read as 0 = no geometry).

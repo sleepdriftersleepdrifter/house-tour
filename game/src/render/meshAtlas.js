@@ -1,9 +1,17 @@
-// Mesh texture atlases (P1.1). house.gltf ships each material with its whole atlas at 512 px; the full-resolution atlas
-// is a set of 512 px tiles in the archive, listed per material in the glTF extras (material.userData.atlas[level]).
-// This draws them into one canvas per material and swaps it in as the material's map.
+// Mesh texture atlases (P1.1; O6: one texture array). house.json lists, per atlas layer, its whole atlas at 512 px (`low`)
+// and the full-resolution atlas as 512 px tiles in the archive (`atlas[level]`). Every layer goes into ONE
+// DataArrayTexture, so the whole house draws with one material. Tiles are uploaded straight from their ImageBitmaps into
+// their place in the array (no canvas, no CPU-side copy of the 13 layers), then the mip chain is generated once.
 import * as THREE from 'three';
 
 const TILE = 512;
+
+/** { size, tiles: [{ uri, x, y, layer }] } for a quality level: null = the 512 px whole atlases, '1k' | '2k' = the tile pyramid. */
+export function atlasSources(layers, level) {
+  const tiles = layers.flatMap((l, layer) => (level ? l.atlas[level] : [{ uri: l.low, x: 0, y: 0 }]).map((t) => ({ ...t, layer })));
+  const size = Math.max(...tiles.map((t) => Math.max(t.x, t.y))) + TILE;
+  return { size, tiles };
+}
 
 async function bitmap(url) {
   const r = await fetch(url);
@@ -11,26 +19,37 @@ async function bitmap(url) {
   return createImageBitmap(await r.blob(), { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-/** Replaces `material.map` with the assembled atlas. `baseUrl` = the glTF's URL (tile URIs are relative to it). */
-export async function loadAtlas(material, level, baseUrl) {
-  const tiles = material.userData.atlas?.[level];
-  if (!tiles || !material.map) return;
-  const size = Math.max(...tiles.map((t) => Math.max(t.x, t.y))) + TILE;
-  const canvas = new OffscreenCanvas(size, size);
-  const ctx = canvas.getContext('2d');
+/**
+ * The atlas texture array for `level` (CONFIG.meshTexture[preset]). `baseUrl` = house.json's URL (tile URIs are relative
+ * to it). Sampled like the glTF textures it replaces: sRGB, trilinear, clamped, V = 0 at the image top (no flip).
+ */
+export async function loadAtlasArray(renderer, layers, level, baseUrl) {
+  const { size, tiles } = atlasSources(layers, level);
+  const tex = new THREE.DataArrayTexture(null, size, size, layers.length);
+  tex.name = `meshAtlas-${level ?? '512'}`;
+  tex.source.dataReady = false; // three allocates the storage (texStorage3D); the tiles are uploaded below
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  renderer.initTexture(tex);
+  const gl = renderer.getContext();
+  const upload = (t, bmp) => {
+    renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(tex).__webglTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, t.x, t.y, t.layer, bmp.width, bmp.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+  };
   await Promise.all(tiles.map(async (t) => {
     const bmp = await bitmap(new URL(t.uri, baseUrl).href);
-    ctx.drawImage(bmp, t.x, t.y);
+    upload(t, bmp);
     bmp.close();
   }));
-  const old = material.map;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = old.colorSpace;
-  tex.flipY = false; // glTF convention, like the image it replaces
-  tex.wrapS = old.wrapS; tex.wrapT = old.wrapT;
-  tex.magFilter = old.magFilter; tex.minFilter = old.minFilter;
-  tex.anisotropy = old.anisotropy;
-  material.map = tex;
-  material.needsUpdate = true;
-  old.dispose();
+  renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(tex).__webglTexture);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  return tex;
 }

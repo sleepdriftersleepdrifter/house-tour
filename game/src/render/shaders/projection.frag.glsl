@@ -18,9 +18,10 @@ uniform float biasM;
 uniform float biasPerM;
 uniform float normalPow;
 uniform float fallbackEps;
-uniform sampler2D meshMap;
+uniform sampler2DArray meshMap; // O6: one layer per atlas
 varying vec3 vWorld;
 varying vec2 vUv;
+varying float vLayer;
 
 void main() {
   vec4 acc = vec4( 0.0 );
@@ -47,7 +48,7 @@ void main() {
     }
   }
   #pragma unroll_loop_end
-  vec3 colour = ( acc.rgb + fallbackEps * texture( meshMap, vUv ).rgb ) / ( acc.a + fallbackEps );
+  vec3 colour = ( acc.rgb + fallbackEps * texture( meshMap, vec3( vUv, vLayer ) ).rgb ) / ( acc.a + fallbackEps );
   gl_FragColor = vec4( colour, 1.0 );
   #include <colorspace_fragment>
 }
