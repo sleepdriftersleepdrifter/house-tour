@@ -152,7 +152,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 
 | ID | Task | Depends on | Status |
 |----|------|------------|--------|
-| O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | todo |
+| O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | done |
 | O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | todo |
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | todo |
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
@@ -213,6 +213,13 @@ Anything touching input or layout passes e2e on `desktop` and `mobile`.
 **Done when**
 - Rerunning the probe gives the §1 numbers ± 1 (it's deterministic).
 - `perf.json` is produced in CI and the draw-call baseline is ≈ 352 or less in view, recorded per pose.
+
+**Result (2026-12-02).** `cd tools && node probe-walk.mjs [--engine capsule] [--mode walks|random-trap|all]` (about 1 min
+for `walks`, 7 min for `all`) reads the shipped `game/public/data/sweeps.json`: 922 walks, 202 blocked, 114 raised, 3 trapped,
+5 with 1–3 free directions, 74 stuck spots, 34/163 tripod overlaps, `step` 0.15 ms avg. Random trap (seed 1, 2,000
+states): 73 trapped, 293 with feet > 5 cm above the local floor. These are in `thresholds.json` → `O1.probe`
+(report-only). `perf.json` (desktop, software GL): draw calls 81 / 21 / 169 at sweeps 0 / 20 (upstairs) / 17 (stairs); 3
+programs; 24.5 MB in 250 requests before `ready`; 121 long tasks over the 20 s walk (SwiftShader, informational).
 
 ### O2 — Walkmap builder (raw)
 

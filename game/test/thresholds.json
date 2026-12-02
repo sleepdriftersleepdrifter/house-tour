@@ -92,5 +92,27 @@
     "testTileCap": 150,
     "minTileHits": 24,
     "hintCount": 1
+  },
+  "O1": {
+    "reportOnly": true,
+    "callsMax": 352,
+    "poses": {
+      "sweep0": 0,
+      "upstairs": 20,
+      "stairs": 17
+    },
+    "walkSeconds": 20,
+    "probe": {
+      "walks": 922,
+      "blocked": 202,
+      "raised": 114,
+      "trapped": 3,
+      "canMoveInOnly1to3Of16": 5,
+      "stuckSpots": 74,
+      "tripodOverlaps": 34,
+      "randomTrapStates": 2000,
+      "randomTrapTrapped": 73,
+      "randomTrapRaised": 293
+    }
   }
 }

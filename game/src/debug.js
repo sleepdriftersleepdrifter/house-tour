@@ -55,6 +55,7 @@ export function installDebug(ctx, dbg) {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
       geometries: renderer.info.memory.geometries,
       ...(ctx.tiles ? ctx.tiles.stats() : {}),
     }),
