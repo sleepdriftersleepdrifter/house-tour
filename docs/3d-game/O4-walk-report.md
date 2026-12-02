@@ -1,4 +1,51 @@
-# O4: neighbour walks still blocked with `--engine walkmap`
+# O4 walk report
+
+Generated with `node tools/probe-walk.mjs --engine walkmap` on the committed walkmap. The walker's circle is r = 210 mm
+(player.radius − walk.sdfBiasM).
+
+## Path walks (the O4 gate)
+
+For each same-floor neighbour pair < 8 m, in both directions, the probe plans an A* path on the walker's grid: WALKABLE cells
+with SDF ≥ r, 8-connected without corner cutting, |Δh| ≤ stepM, and stair layer links. The real walker then drives the path
+at walkSpeed, steering at a waypoint 0.4 m ahead.
+
+- Walks: 922.
+- Arrived: 878.
+- Have a map path but did not arrive (walker failures): 0.
+- No map path: 44 walks, 22 pairs.
+- Raised (feet > 0.10 m above the walkmap floor under the footprint at any step): 0.
+
+Every pair without a map path is in O3's `stats.routes.closedAtRadius` list (74 pairs at r = 250 mm), so this is map
+connectivity at the player's width, not the walker. Most are on the split-level upper floor around sweeps 123–136.
+
+| pair | d (m) | floor y (m) |
+|---|---|---|
+| 23–25 | 6.0 | 2.92 / 2.91 |
+| 24–25 | 3.0 | 2.92 / 2.91 |
+| 57–58 | 1.6 | 2.92 / 2.92 |
+| 59–60 | 1.3 | 3.17 / 2.42 |
+| 123–131 | 5.6 | 2.35 / 2.58 |
+| 123–132 | 4.8 | 2.35 / 2.59 |
+| 124–126 | 4.2 | 2.59 / 2.40 |
+| 124–131 | 4.7 | 2.59 / 2.58 |
+| 124–132 | 3.8 | 2.59 / 2.59 |
+| 125–126 | 2.1 | 2.58 / 2.40 |
+| 126–127 | 2.3 | 2.40 / 2.58 |
+| 126–133 | 5.9 | 2.40 / 2.60 |
+| 127–132 | 6.7 | 2.58 / 2.59 |
+| 128–131 | 2.7 | 2.59 / 2.58 |
+| 128–132 | 1.8 | 2.59 / 2.59 |
+| 129–131 | 2.5 | 2.58 / 2.58 |
+| 129–132 | 3.5 | 2.58 / 2.59 |
+| 130–131 | 2.0 | 2.58 / 2.58 |
+| 130–132 | 4.0 | 2.58 / 2.59 |
+| 131–133 | 5.8 | 2.58 / 2.60 |
+| 131–136 | 5.1 | 2.58 / 2.75 |
+| 132–136 | 3.1 | 2.59 / 2.75 |
+
+## Straight-line walks (report only)
+
+The O1 probe steers in a straight line. With furniture solid (decision 1), many of these lines run into furniture.
 
 Generated from the committed walkmap and `tools/probe-walk.mjs`'s rules (straight steering at walkSpeed, arrive within 0.35 m,
 timeout 2.5 × d / v + 1 s). Walker circle r = 210 mm (player.radius − walk.sdfBiasM).
@@ -6,7 +53,7 @@ Columns: min SDF (mm) on the straight line between the two sweep floor points (t
 the stretches of the line inside an obstacle (SDF < 0, metres from the start); the highest mesh surface in those stretches above
 the walk's floor (a down-ray from 1.85 m); the class; and what the capsule body does on the same walk.
 
-## Summary (166 of 922 walks)
+### Summary (166 of 922 walks)
 
 - furniture on the line (top 0.3–1.7 m): 131
 -   …of which the capsule passes: 43
@@ -17,7 +64,7 @@ the walk's floor (a down-ray from 1.85 m); the class; and what the capsule body 
 When the capsule passes a furniture walk it does so by climbing onto it (sweep 9→10: the capsule's feet rise to 0.51 m over a
 0.45 m seat), which decision 1 forbids.
 
-## Walks
+### Walks
 
 | walk | d (m) | min SDF (mm) | in obstacle (m) | top (m) | class | capsule |
 |---|---|---|---|---|---|---|
