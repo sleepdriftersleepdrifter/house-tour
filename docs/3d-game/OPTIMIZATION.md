@@ -157,7 +157,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | todo |
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
-| O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | todo |
+| O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | todo |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
@@ -314,6 +314,11 @@ programs; 24.5 MB in 250 requests before `ready`; 121 long tasks over the 20 s w
 - `house.bin` ≤ **2.5 MB** raw.
 - P4.x pixel/SSIM tests pass unchanged (the image is the same).
 - Reproducible output.
+
+**Result (done):** the mesh is `data/house.json` + `data/house.bin` (format: `game/src/render/houseFormat.js`, built by
+`tools/build-house.mjs`; `house.gltf` is gone). Node code reads it with `game/test/unit/_house.js` (`loadHouseGeometry()`
+still returns merged world-space float32 positions + uint32 index). Draw calls 81 / 21 / 169 → 7 / 2 / 9, programs 3 → 3,
+`house.bin` 6,599,316 → 2,363,252 bytes. Positions and UVs sit on the DAM's own grids, so the quantization is lossless.
 
 ### O7 — Depth pre-pass + overdraw metric
 

@@ -1,0 +1,1717 @@
+{
+ "format": "house-tour-mesh",
+ "version": 1,
+ "generator": "house-tour tools/build-house.mjs",
+ "bin": "house.bin",
+ "byteLength": 2363252,
+ "posStep": 0.000244140625,
+ "uvStep": 0.0001220703125,
+ "vertices": 166879,
+ "triangles": 115743,
+ "chunking": {
+  "cellM": 7,
+  "minTris": 3000,
+  "floorSplitY": [
+   1.46
+  ]
+ },
+ "sections": {
+  "position": {
+   "offset": 0,
+   "byteLength": 1001276
+  },
+  "uv": {
+   "offset": 1001276,
+   "byteLength": 667516
+  },
+  "index": {
+   "offset": 1668792,
+   "byteLength": 694460
+  }
+ },
+ "layers": [
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_000.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_000.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_000.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_001.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_001.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_001.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_002.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_002.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_002.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_003.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_003.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_003.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_004.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_004.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_004.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_005.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_005.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_005.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_006.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_006.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_006.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_007.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_007.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_007.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_008.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_008.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_008.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_009.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_009.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_009.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_010.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_010.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_010.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_011.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_011.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_011.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  },
+  {
+   "material": "da1a5ccd99d044f586788232864f0004_50k_012.jpg",
+   "low": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_low/da1a5ccd99d044f586788232864f0004_50k_012.1.jpg",
+   "atlas": {
+    "1k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.1.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.2.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.3.jpg",
+      "x": 512,
+      "y": 512
+     }
+    ],
+    "2k": [
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.4.jpg",
+      "x": 0,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.5.jpg",
+      "x": 0,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.6.jpg",
+      "x": 0,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.7.jpg",
+      "x": 0,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.8.jpg",
+      "x": 512,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.9.jpg",
+      "x": 512,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.10.jpg",
+      "x": 512,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.11.jpg",
+      "x": 512,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.12.jpg",
+      "x": 1024,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.13.jpg",
+      "x": 1024,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.14.jpg",
+      "x": 1024,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.15.jpg",
+      "x": 1024,
+      "y": 1536
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.16.jpg",
+      "x": 1536,
+      "y": 0
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.17.jpg",
+      "x": 1536,
+      "y": 512
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.18.jpg",
+      "x": 1536,
+      "y": 1024
+     },
+     {
+      "uri": "../cdn-1.matterport.com/models/709b8dd7998744d1aff8be33291d4854/assets/~/da1a5ccd99d044f586788232864f0004_50k_texture_jpg_high/da1a5ccd99d044f586788232864f0004_50k_012.19.jpg",
+      "x": 1536,
+      "y": 1536
+     }
+    ]
+   }
+  }
+ ],
+ "chunks": [
+  {
+   "key": "-1,0,-1",
+   "floor": 0,
+   "origin": [-13609, 4940, -24041],
+   "vertexStart": 0,
+   "vertexCount": 8744,
+   "indexStart": 0,
+   "indexCount": 17514,
+   "layers": [
+    [0, 969],
+    [1, 445],
+    [2, 1291],
+    [3, 677],
+    [4, 2821],
+    [5, 1787],
+    [8, 3],
+    [11, 751]
+   ]
+  },
+  {
+   "key": "-1,1,-1",
+   "floor": 1,
+   "origin": [-13121, 10831, -12205],
+   "vertexStart": 8744,
+   "vertexCount": 9415,
+   "indexStart": 17514,
+   "indexCount": 19665,
+   "layers": [
+    [0, 2355],
+    [1, 235],
+    [2, 1777],
+    [3, 712],
+    [4, 464],
+    [5, 414],
+    [8, 27],
+    [9, 419],
+    [10, 2853],
+    [11, 159]
+   ]
+  },
+  {
+   "key": "-1,1,-2",
+   "floor": 1,
+   "origin": [-11511, 10951, -37827],
+   "vertexStart": 18159,
+   "vertexCount": 7596,
+   "indexStart": 37179,
+   "indexCount": 15714,
+   "layers": [
+    [2, 1875],
+    [3, 2666],
+    [4, 610],
+    [5, 125],
+    [11, 2219],
+    [12, 101]
+   ]
+  },
+  {
+   "key": "-2,0,-1",
+   "floor": 0,
+   "origin": [-46007, 5029, -6764],
+   "vertexStart": 25755,
+   "vertexCount": 9016,
+   "indexStart": 52893,
+   "indexCount": 18294,
+   "layers": [
+    [4, 1720],
+    [5, 2657],
+    [8, 4639]
+   ]
+  },
+  {
+   "key": "-2,0,-2",
+   "floor": 0,
+   "origin": [-46349, 4355, -45307],
+   "vertexStart": 34771,
+   "vertexCount": 8925,
+   "indexStart": 71187,
+   "indexCount": 18414,
+   "layers": [
+    [4, 457],
+    [5, 654],
+    [6, 3631],
+    [7, 4183]
+   ]
+  },
+  {
+   "key": "-2,1,-1",
+   "floor": 1,
+   "origin": [-46311, 10788, -15060],
+   "vertexStart": 43696,
+   "vertexCount": 9281,
+   "indexStart": 89601,
+   "indexCount": 18786,
+   "layers": [
+    [4, 530],
+    [5, 1423],
+    [6, 3313],
+    [8, 4015]
+   ]
+  },
+  {
+   "key": "-2,1,-2",
+   "floor": 1,
+   "origin": [-46048, 10582, -42440],
+   "vertexStart": 52977,
+   "vertexCount": 10098,
+   "indexStart": 108387,
+   "indexCount": 20631,
+   "layers": [
+    [4, 184],
+    [5, 1609],
+    [6, 7771],
+    [7, 534]
+   ]
+  },
+  {
+   "key": "-2,1,-3",
+   "floor": 1,
+   "origin": [-46705, 10313, -45061],
+   "vertexStart": 63075,
+   "vertexCount": 4559,
+   "indexStart": 129018,
+   "indexCount": 9342,
+   "layers": [
+    [4, 55],
+    [5, 720],
+    [6, 3046],
+    [7, 738]
+   ]
+  },
+  {
+   "key": "-2,1,0",
+   "floor": 1,
+   "origin": [-46348, 8822, 3619],
+   "vertexStart": 67634,
+   "vertexCount": 4777,
+   "indexStart": 138360,
+   "indexCount": 9459,
+   "layers": [
+    [8, 4777]
+   ]
+  },
+  {
+   "key": "0,0,-1",
+   "floor": 0,
+   "origin": [14555, 3697, -13792],
+   "vertexStart": 72411,
+   "vertexCount": 11804,
+   "indexStart": 147819,
+   "indexCount": 23982,
+   "layers": [
+    [0, 3549],
+    [1, 2398],
+    [2, 3398],
+    [3, 968],
+    [4, 1491]
+   ]
+  },
+  {
+   "key": "0,0,-2",
+   "floor": 0,
+   "origin": [17185, 4941, -39651],
+   "vertexStart": 84215,
+   "vertexCount": 8717,
+   "indexStart": 171801,
+   "indexCount": 17961,
+   "layers": [
+    [3, 2924],
+    [4, 5793]
+   ]
+  },
+  {
+   "key": "0,0,0",
+   "floor": 0,
+   "origin": [7734, 4837, 7546],
+   "vertexStart": 92932,
+   "vertexCount": 8686,
+   "indexStart": 189762,
+   "indexCount": 17895,
+   "layers": [
+    [0, 627],
+    [1, 3539],
+    [2, 4520]
+   ]
+  },
+  {
+   "key": "0,1,-1",
+   "floor": 1,
+   "origin": [15013, 12384, -13080],
+   "vertexStart": 101618,
+   "vertexCount": 21131,
+   "indexStart": 207657,
+   "indexCount": 45474,
+   "layers": [
+    [0, 1763],
+    [1, 894],
+    [2, 706],
+    [3, 661],
+    [4, 1088],
+    [9, 2025],
+    [10, 12119],
+    [11, 1875]
+   ]
+  },
+  {
+   "key": "0,1,-2",
+   "floor": 1,
+   "origin": [16284, 12519, -38803],
+   "vertexStart": 122749,
+   "vertexCount": 19022,
+   "indexStart": 253131,
+   "indexCount": 40734,
+   "layers": [
+    [3, 1690],
+    [4, 1901],
+    [11, 11207],
+    [12, 4224]
+   ]
+  },
+  {
+   "key": "0,1,0",
+   "floor": 1,
+   "origin": [10381, 12207, 5621],
+   "vertexStart": 141771,
+   "vertexCount": 20005,
+   "indexStart": 293865,
+   "indexCount": 42831,
+   "layers": [
+    [0, 2419],
+    [1, 2611],
+    [2, 3016],
+    [9, 11959]
+   ]
+  },
+  {
+   "key": "1,0,0",
+   "floor": 0,
+   "origin": [30946, 4718, -5719],
+   "vertexStart": 161776,
+   "vertexCount": 5103,
+   "indexStart": 336696,
+   "indexCount": 10533,
+   "layers": [
+    [0, 443],
+    [1, 1815],
+    [2, 2379],
+    [3, 164],
+    [4, 302]
+   ]
+  }
+ ]
+}

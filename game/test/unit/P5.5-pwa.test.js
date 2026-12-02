@@ -138,7 +138,7 @@ function buildSW({ code = 'console.log(1)', bin = 'bin', tileCap = 3000 } = {}) 
   fs.mkdirSync(path.join(root, 'cdn/tex'), { recursive: true });
   fs.writeFileSync(path.join(root, 'cdn/tex/a.jpg'), 'jpg');
   fs.writeFileSync(path.join(game, 'public/data/house.bin'), bin);
-  fs.writeFileSync(path.join(game, 'public/data/house.gltf'), JSON.stringify({ images: [{ uri: '../cdn/tex/a.jpg' }] }));
+  fs.writeFileSync(path.join(game, 'public/data/house.json'), JSON.stringify({ layers: [{ low: '../cdn/tex/a.jpg' }] }));
   fs.writeFileSync(path.join(game, 'src/sw.js'), '// sw source\n');
   const plugin = emitSW({ tileCap });
   plugin.configResolved({ root: game, publicDir: path.join(game, 'public') });
@@ -159,7 +159,7 @@ test('P5.5 emitSW: unhashed sw.js with the bundle, public files and low-res text
   expect(a.file.fileName).toBe('sw.js');
   expect(a.source.endsWith('// sw source\n')).toBe(true);
   expect(a.build.precache).toEqual(['assets/index-abc.js', 'assets/tileWorker-def.js', 'assets/x.css', 'index.html',
-    'data/house.bin', 'data/house.gltf', 'cdn/tex/a.jpg']); // sw.js sits at the site root, next to the archive
+    'data/house.bin', 'data/house.json', 'cdn/tex/a.jpg']); // sw.js sits at the site root, next to the archive
   expect(a.build.tileCap).toBe(3000);
   expect(a.build.version).toMatch(/^[0-9a-f]{12}$/);
   expect(buildSW().build.version).toBe(a.build.version); // reproducible

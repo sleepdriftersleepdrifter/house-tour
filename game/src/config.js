@@ -1,12 +1,11 @@
 // All tunables live here.
 export const CONFIG = {
   debug: { defaultWidth: 0, defaultHeight: 0 },
-  // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: '2k' = 13 × 16 MB on the GPU,
-  // '1k' = 13 × 4 MB. null = keep the glTF's own 512 px whole atlases (13 × 1 MB): phones / quality=low, so the mesh
-  // stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the final preset table).
-  // Per quality preset (P5.2): Low keeps the glTF's 512 px atlases, Medium 1k, High 2k.
+  // Mesh texture atlases (P1.1; O6: one texture array, a layer per atlas) assembled at runtime from the archive's 512 px
+  // tiles: '2k' = 13 × 16 MB on the GPU, '1k' = 13 × 4 MB. null = the archive's own 512 px whole atlases (13 × 1 MB):
+  // phones / quality=low, so the mesh stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the preset table).
   meshTexture: { low: null, medium: '1k', high: '2k' },
-  viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
+  viewer: { houseUrl: './data/house.json', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: {
     mouseSensitivity: 0.0022, // rad per pixel
     touchLookDegPerPx: 0.25,
@@ -57,8 +56,10 @@ export const CONFIG = {
   // Blending (P4.4): fade-in/out time of a sweep entering/leaving the active set, ε of the 1/(ε + d²) distance term (m²),
   // exponent of the facing term, and the mesh texture's fixed weight (it only shows where no sweep sees the surface).
   blend: { fadeMs: 300, distEpsM2: 0.1, normalPow: 0.5, fallbackEps: 1e-3 },
-  // Spatial chunks of the house mesh (cell edge, metres) so frustum culling can skip what is off-screen (render/chunks.js).
-  render: { chunkM: 3 },
+  // Spatial chunks of the house mesh, built offline by tools/build-house.mjs (O6): cells of chunkM metres on X/Z (one set
+  // per floor, split at player.floorHeights), across all atlases (one material); a cell with fewer than chunkMinTris
+  // triangles is merged into the same-floor cell that keeps the merged bounding box smallest. Rerun the tool after a change.
+  render: { chunkM: 7, chunkMinTris: 3000 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {

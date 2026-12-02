@@ -44,9 +44,8 @@ describe('P4.1 projection material', () => {
       expect(p.uniforms.panoWeight.value).toHaveLength(n);
       expect(fragmentShaderFor(n)).toContain(`uniform samplerCube panoMap[${n}]`);
       expect(fragmentShaderFor(n)).not.toContain('PANO_SLOTS');
-      const a = p.materialFor({ map: 'a' }), b = p.materialFor({ map: 'b' });
-      expect(a.uniforms.panoMat).toBe(b.uniforms.panoMat); // shared pano uniforms
-      expect(a.uniforms.meshMap.value).toBe('a');
+      expect(p.material.uniforms.panoMat).toBe(p.uniforms.panoMat); // O6: one material for the whole house
+      expect(createProjectionMaterial({ slots: n, meshMap: 'a' }).material.uniforms.meshMap.value).toBe('a');
     }
   });
 
