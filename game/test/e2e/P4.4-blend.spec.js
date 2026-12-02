@@ -55,7 +55,7 @@ function analyse(buf) {
 
 test.describe.configure({ timeout: 600000 });
 
-test('P4.4 @desktop scripted 3-sweep walk: no popping, no black holes', async ({ page }, info) => {
+test('P4.4 @desktop @slow scripted 3-sweep walk: no popping, no black holes', async ({ page }, info) => {
   const dir = `test-results/${info.project.name}`;
   const ids = walkPath();
   expect(ids).not.toBeNull();

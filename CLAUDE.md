@@ -10,6 +10,8 @@ old `/play/` links and installs to the root.
 ## Checks
 - Iterate with `cd game && npm run check:quick -- <filter>`.
 - Before pushing, run the full `cd game && npm run check` (and `cd tools && npm test` if you touched `tools/`).
+- CI runs `npm run check:ci`, which skips tests tagged `@slow` (the heavy pixel/tour tests). Tag a test `@slow` if it
+  takes over a minute under software GL; `npm run check` still runs it.
 
 ## Hard rules
 - **The archive is read-only:** `cdn-1.matterport.com/` and `my.matterport.com/api/`. Don't edit, move or copy

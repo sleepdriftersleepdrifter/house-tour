@@ -71,7 +71,7 @@ test('P5.5 @desktop manifest is linked and parsed, every icon is 200 with its de
 });
 
 // ---- service worker --------------------------------------------------------------------------------------------------
-test('P5.5 @desktop service worker precaches the shell (no panoramas), controls the page after one reload, and the shell works offline', async ({ page, context }, info) => {
+test('P5.5 @desktop @slow service worker precaches the shell (no panoramas), controls the page after one reload, and the shell works offline', async ({ page, context }, info) => {
   await open(page, '?mode=projection');
   // Precache: app shell + data + low-res mesh textures, small, and not a single panorama tile.
   const pre = await precacheName(page);
