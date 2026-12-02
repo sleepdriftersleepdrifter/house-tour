@@ -326,7 +326,8 @@ init().then(async () => {
   await nextFrame(); await nextFrame();
   markReady();
   // O10: the full-resolution atlas streams in after the first frame. `__game.detail` resolves once it is in place.
-  window.__game.detail = house.startDetail();
+  // A short delay first: the upload (and its mip chain) would otherwise stall the first seconds of play.
+  window.__game.detail = new Promise((r) => setTimeout(r, CONFIG.perf.detailDelayMs)).then(() => house.startDetail());
   // Offline support (P5.5): production builds only, and after the first frame so the 10 MB precache doesn't compete with loading.
   if (import.meta.env.PROD) registerServiceWorker({ onUpdate: (reload) => showUpdateToast(reload), checkMs: CONFIG.pwa.updateCheckMs }).catch(() => {});
 });
