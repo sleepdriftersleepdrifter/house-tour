@@ -63,6 +63,9 @@ export function installDebug(ctx, dbg) {
       ...(ctx.tiles ? ctx.tiles.stats() : {}),
     }),
     get tiles() { return ctx.tiles; },
+    // O9 frame pacing: per-frame main-thread work and upload stats (reset() starts a new measurement), adaptive scale.
+    pacing: ctx.pacer ? { stats: () => ctx.pacer.stats(), reset: () => ctx.pacer.reset() } : null,
+    scale: () => ctx.scaler?.state() ?? null,
     setCamera,
     getPlayer: () => (ctx.player
       ? { ...ctx.player.getState(), fov: camera.fov, projY: camera.projectionMatrix.elements[5], yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }

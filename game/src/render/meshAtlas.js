@@ -22,8 +22,9 @@ async function bitmap(url) {
 /**
  * The atlas texture array for `level` (CONFIG.meshTexture[preset]). `baseUrl` = house.json's URL (tile URIs are relative
  * to it). Sampled like the glTF textures it replaces: sRGB, trilinear, clamped, V = 0 at the image top (no flip).
+ * `pacer` (O9, render/pacer.js): the tile uploads go through its per-frame byte budget (priority 1 before `ready`, 2 after).
  */
-export async function loadAtlasArray(renderer, layers, level, baseUrl) {
+export async function loadAtlasArray(renderer, layers, level, baseUrl, { pacer = null, priority = 1 } = {}) {
   const { size, tiles } = atlasSources(layers, level);
   const tex = new THREE.DataArrayTexture(null, size, size, layers.length);
   tex.name = `meshAtlas-${level ?? '512'}`;
@@ -46,8 +47,9 @@ export async function loadAtlasArray(renderer, layers, level, baseUrl) {
   };
   await Promise.all(tiles.map(async (t) => {
     const bmp = await bitmap(new URL(t.uri, baseUrl).href);
-    upload(t, bmp);
-    bmp.close();
+    const put = () => { upload(t, bmp); bmp.close(); };
+    if (pacer) await pacer.upload(bmp.width * bmp.height * 4, put, priority);
+    else put();
   }));
   renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(tex).__webglTexture);
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);

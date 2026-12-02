@@ -52,9 +52,10 @@ export function chooseDepthFormat(renderer, force) {
  * @param scene    scene holding only the house (rendered with an override material; background suppressed)
  * @param size     cube face size (CONFIG.depth.size[preset])
  * @param format   'float' | 'rgba8'
+ * @param pacer    O9 (render/pacer.js): `request()` renders one face per frame through it
  * `get(sweep)` -> the sweep's depth cube texture (rendered on a miss). `keep` ids are never evicted (the active set).
  */
-export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB }) {
+export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, pacer = null }) {
   const packed = format === 'rgba8';
   const material = new THREE.ShaderMaterial({
     name: 'DepthDistance', vertexShader, side: THREE.DoubleSide,
@@ -64,40 +65,127 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   });
   const bytes = 6 * size * size * (packed ? 4 : 8) + 6 * size * size * 4; // colour + depth buffer
   const lru = createLRU({ budgetBytes: budgetMB * 1048576, onEvict: (_k, rt) => rt.dispose() });
-  let renders = 0;
+  let renders = 0, faces = 0;
+  const jobs = new Map(); // sweep id -> { sweep, rt, cam, face, resolve, promise, keep } (O9: rendered one face per frame)
 
-  function renderCube(sweep) {
-    const rt = new THREE.WebGLCubeRenderTarget(size, {
-      type: packed ? THREE.UnsignedByteType : THREE.HalfFloatType, format: THREE.RGBAFormat,
-      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true,
-    });
+  const newTarget = (n = size) => new THREE.WebGLCubeRenderTarget(n, {
+    type: packed ? THREE.UnsignedByteType : THREE.HalfFloatType, format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true,
+  });
+  function newJob(sweep, rt = newTarget()) {
     const cam = new THREE.CubeCamera(CONFIG.depth.near, CONFIG.camera.far, rt);
     cam.position.fromArray(sweep.pos);
     cam.updateMatrixWorld();
+    if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
+    return { sweep, rt, cam, face: 0 };
+  }
+
+  /** Render face `job.face` of the job's cube (the same six renders CubeCamera.update does, one at a time). */
+  function renderFace(job) {
+    const { rt, cam, sweep } = job;
     material.uniforms.origin.value.fromArray(sweep.pos);
     const { background, overrideMaterial } = scene;
     const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    const target = renderer.getRenderTarget(), cubeFace = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
     scene.background = null; scene.overrideMaterial = material;
     renderer.setClearColor(0x000000, 0); // 0 = no geometry in that direction (never occludes)
-    cam.update(renderer, scene);
-    scene.background = background; scene.overrideMaterial = overrideMaterial;
-    renderer.setClearColor(clear, alpha);
-    renders++;
-    return rt;
+    try {
+      renderer.setRenderTarget(rt, job.face);
+      renderer.render(scene, cam.children[job.face]);
+    } finally {
+      renderer.setRenderTarget(target, cubeFace, mip);
+      scene.background = background; scene.overrideMaterial = overrideMaterial;
+      renderer.setClearColor(clear, alpha);
+    }
+    job.face++;
+    faces++;
   }
+
+  /** A finished cube goes into the LRU (never evicting `keep` ids: the active set). */
+  function finish(job, keep) {
+    lru.makeRoom(bytes, (k) => keep.includes(k));
+    lru.set(job.sweep.i, job.rt, bytes);
+    renders++;
+  }
+
+  function renderCube(sweep) {
+    const job = newJob(sweep);
+    while (job.face < 6) renderFace(job);
+    return job.rt;
+  }
+
+  // O9: one face of the oldest queued cube per frame; the cube's promise resolves after its sixth face.
+  const step = () => {
+    const job = jobs.values().next().value;
+    if (!job) return false;
+    renderFace(job);
+    if (job.face === 6) { jobs.delete(job.sweep.i); finish(job, job.keep); job.resolve(job.rt.texture); }
+    return jobs.size > 0;
+  };
+  pacer?.addStepper(step);
 
   return {
     format, size, packed,
+    /** The sweep's depth cube now (all six faces in this call on a miss; finishes a queued one). Test / still paths. */
     get(sweep, keep = []) {
       const hit = lru.get(sweep.i);
       if (hit) return hit.texture;
-      lru.makeRoom(bytes, (k) => keep.includes(k));
+      const job = jobs.get(sweep.i);
+      if (job) {
+        while (job.face < 6) renderFace(job);
+        jobs.delete(sweep.i);
+        finish(job, keep);
+        job.resolve(job.rt.texture);
+        return job.rt.texture;
+      }
       const rt = renderCube(sweep);
-      lru.set(sweep.i, rt, bytes);
+      finish({ sweep, rt }, keep);
       return rt.texture;
     },
-    stats: () => ({ ...lru.stats(), renders, format, size }),
+    /**
+     * O9: the sweep's depth cube, rendered one face per frame by the pacer (without one, at once). Resolves once all six
+     * faces are done, so a blend slot only fades in on a complete cube. `keep` = ids never evicted to make room.
+     */
+    request(sweep, keep = []) {
+      const hit = lru.get(sweep.i);
+      if (hit) return Promise.resolve(hit.texture);
+      if (!pacer) return Promise.resolve(this.get(sweep, keep));
+      let job = jobs.get(sweep.i);
+      if (!job) {
+        job = newJob(sweep);
+        job.promise = new Promise((r) => { job.resolve = r; });
+        jobs.set(sweep.i, job);
+        pacer.wake();
+      }
+      job.keep = keep;
+      return job.promise;
+    },
+    /**
+     * Link the depth program without blocking where KHR_parallel_shader_compile exists (O9). `mesh` = any house chunk (its
+     * geometry); the program key depends on the render target, so a cube target is bound while three prepares it.
+     */
+    async compileAsync(mesh, camera) {
+      const rt = newTarget(1), target = renderer.getRenderTarget();
+      const probe = new THREE.Mesh(mesh.geometry, material);
+      renderer.setRenderTarget(rt, 0);
+      let p;
+      try { p = renderer.compileAsync(probe, camera, scene); } finally { renderer.setRenderTarget(target); }
+      await p;
+      rt.dispose();
+    },
+    /** Precompile the depth program before `ready` (O9): render one face of a 1 px cube, so the link stall happens now. */
+    warm() {
+      const job = newJob({ pos: [0, 0, 0] }, newTarget(1));
+      renderFace(job);
+      job.rt.dispose();
+    },
+    queued: () => jobs.size,
+    stats: () => ({ ...lru.stats(), renders, faces, queued: jobs.size, format, size }),
     /** Free every cached cube (tests: the texture count must return to its baseline). */
-    dispose() { for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); } },
+    dispose() {
+      for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); }
+      for (const job of jobs.values()) { job.rt.dispose(); job.resolve(null); }
+      jobs.clear();
+    },
   };
 }

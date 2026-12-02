@@ -80,7 +80,15 @@ export const CONFIG = {
   // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
   // detailDelayMs: how long after `ready` the full-resolution mesh atlas starts streaming in (O10).
   // uploadSliceMs: a decoded tile batch is uploaded in slices of this many ms, yielding between them (sweeps/tileLoader.js).
-  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 25 },
+  // O9 frame pacing (render/pacer.js, render/adaptiveScale.js). uploadBytesPerFrame: texture bytes (panorama + atlas tiles,
+  // 1 MB each) uploaded per frame, per preset; the queue also stops after uploadSliceMs of a frame. frameBudgetMs: the frame
+  // time target of the adaptive render scale (EMA weight emaAlpha; over it for scaleDownAfterMs of rendering -> one
+  // scaleStep down, to minScale; under it for scaleUpAfterMs -> one step up) and the per-frame main-thread work budget.
+  // maxDpr caps the pixel ratio per preset. MSAA is off on Low (no replacement: OPTIMIZATION §6).
+  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 8,
+    uploadBytesPerFrame: { low: 2097152, medium: 4194304, high: 4194304 },
+    frameBudgetMs: 20, emaAlpha: 0.1, scaleDownAfterMs: 1000, scaleUpAfterMs: 3000, minScale: 0.5, scaleStep: 0.125,
+    maxDpr: { low: 1.5, medium: 2, high: 2 }, msaa: { low: false, medium: true, high: true } },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {

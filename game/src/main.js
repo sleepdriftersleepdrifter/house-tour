@@ -14,6 +14,8 @@ import { loadAtlasArray } from './render/meshAtlas.js';
 import { fetchHouse, buildHouseMeshes, createMeshTexMaterial } from './render/house.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createDepthPrepass } from './render/depthPrepass.js';
+import { createPacer } from './render/pacer.js';
+import { createAdaptiveScale } from './render/adaptiveScale.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
@@ -26,11 +28,18 @@ import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
 const settings = createSettings();
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
+// O9: MSAA is per preset (off on Low) and has to be chosen before the context exists. Only the GPU string needs a context,
+// and it only tells Medium from High, so whether the preset is Low is known up front (Medium and High share `msaa`).
+const earlyPreset = resolveQuality({ param: dbg.quality, saved: settings.get().quality, detected: detectPreset(deviceFacts(null)) });
+const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.perf.msaa[earlyPreset === 'low' ? 'low' : 'high'], preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
 const autoPreset = detectPreset(deviceFacts(renderer.getContext()));
 const preset = resolveQuality({ param: dbg.quality, saved: settings.get().quality, detected: autoPreset });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.perf.maxDpr[preset]));
+// O9 frame pacing: texture uploads and depth-cube faces are spread over frames under a per-frame budget (render/pacer.js);
+// walking scales the pixel ratio by the measured frame time (render/adaptiveScale.js; still test frames keep a fixed one).
+const pacer = createPacer({ bytesPerFrame: CONFIG.perf.uploadBytesPerFrame[preset] });
+const scaler = dbg.freeze ? null : createAdaptiveScale({ dpr: devicePixelRatio, maxDpr: CONFIG.perf.maxDpr[preset] });
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -49,9 +58,12 @@ if (dbg.freeze) {
 
 // The frame. initProjection swaps in the depth pre-pass (O7), which draws the house twice: depth-only, then EQUAL.
 // `frame` keeps the last game frame's counts: depth-cube and calibration renders overwrite renderer.info in between.
-const passes = { prepass: null };
+// O9: while programs are compiling (`passes.hold` > 0) frames are held back, so nothing draws with a program that is
+// still linking (that would block until it is); the frame is drawn once they are ready.
+const passes = { prepass: null, hold: 0, missed: false };
 const frame = { calls: 0, triangles: 0, passes: 1 };
 const render = () => {
+  if (passes.hold > 0) { passes.missed = true; return; }
   if (passes.prepass) passes.prepass.render();
   else renderer.render(scene, camera);
   frame.calls = renderer.info.render.calls;
@@ -70,7 +82,13 @@ addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
-const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, frame }, dbg);
+const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, frame, pacer, scaler }, dbg);
+/** Compile with frames held (O9): KHR_parallel_shader_compile, where available, links without blocking (three polls it). */
+async function compileHeld(...args) {
+  passes.hold++;
+  try { await renderer.compileAsync(...args); } finally { passes.hold--; }
+  if (passes.hold === 0 && passes.missed) { passes.missed = false; render(); }
+}
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting. The chunks arrive pre-built (O6, tools/build-house.mjs) and
@@ -97,12 +115,12 @@ async function loadHouse(walkmapP) {
   // Concurrently: the atlas download/upload, and the BVH build (in a worker; the main thread only flattens the geometry).
   const wantBVH = !dbg.freeze || dbg.mode === 'projection';
   const bvhP = wantBVH ? createBVHAsync(buildCollisionGeometry(root)) : null;
-  setAtlas(await loadAtlasArray(renderer, data.layers, null, houseUrl));
+  setAtlas(await loadAtlasArray(renderer, data.layers, null, houseUrl, { pacer }));
   performance.mark('o10:atlas-low');
   const level = CONFIG.meshTexture[preset];
   if (level) {
     let started = null; // memoized: started once, after `ready` (it would starve the first frames), or earlier by a frozen test frame
-    house.startDetail = () => (started ??= loadAtlasArray(renderer, data.layers, level, houseUrl).then((tex) => {
+    house.startDetail = () => (started ??= loadAtlasArray(renderer, data.layers, level, houseUrl, { pacer, priority: 2 }).then((tex) => {
       const low = house.atlas;
       setAtlas(tex);
       low.dispose();
@@ -115,7 +133,7 @@ async function loadHouse(walkmapP) {
   if (!dbg.freeze) player.setCollider(await walkmapP);
   // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
   // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
-  await renderer.compileAsync(scene, camera);
+  await compileHeld(scene, camera);
   performance.mark('o10:compiled');
   render();
 }
@@ -145,8 +163,9 @@ if (!dbg.freeze) {
     render();
   });
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
-  let last = performance.now();
+  let last = performance.now(), drewLast = false;
   const tick = (now) => {
+    const t0 = performance.now();
     let moved = false;
     if (spawns) {
       const cam = camera.position;
@@ -159,8 +178,16 @@ if (!dbg.freeze) {
     const dt = (now - last) / 1000;
     const stepped = player.update(dt);
     const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
-    if (stepped || moved || blending) render();
+    const draw = stepped || moved || blending;
+    if (draw) render();
+    // O9 adaptive render scale: a frame-time sample is the interval between two consecutively rendered frames.
+    if (draw && drewLast && scaler) {
+      const pr = scaler.sample(now - last);
+      if (pr !== null) { renderer.setPixelRatio(pr); resize(); }
+    }
+    drewLast = draw;
     last = now;
+    pacer.track(now, performance.now() - t0);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -170,7 +197,7 @@ async function initTiles() {
   const [{ sweeps }, cal] = await Promise.all([CONFIG.sweepsUrl, CONFIG.calibrationUrl].map((u) => fetch(u).then((r) => r.json())));
   tilesCtx.sweeps = sweeps;
   tilesCtx.calibration = cal;
-  tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder });
+  tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder, pacer });
 }
 
 // mode=projection: the mesh coloured by sweep panoramas through the production projection material (P4.1), with
@@ -182,14 +209,15 @@ async function initProjection() {
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
   const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
   atlasUsers.push(proj.material);
-  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat });
+  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat, pacer });
   const selector = createSelector(sweeps, houseBVH, { n: slots });
   const res = dbg.res ?? '1k';
   proj.setOcclusion(dbg.occlusion !== 0);
   // Blended multi-sweep projection (P4.4): selector -> blender -> slot uniforms.
   const blender = createBlender({
     proj, sweeps,
-    load: async (id) => { const cube = await streamer.load1k(id); return { cube, depth: depths.get(sweeps[id], blender.keep) }; },
+    // O9: the depth cube renders one face per frame while the tiles load; the slot fades in once both are complete.
+    load: async (id) => { const [cube, depth] = await Promise.all([streamer.load1k(id), depths.request(sweeps[id], blender.keep)]); return { cube, depth }; },
   });
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
   const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
@@ -260,7 +288,17 @@ async function initProjection() {
   };
   performance.mark('o10:proj-created');
   const i = dbg.sweep ?? 0;
+  // O9: link the projection and depth-cube programs before anything draws with them (frames held meanwhile), then use
+  // each once, so that without KHR_parallel_shader_compile the remaining link stall lands before `ready`, not in play.
+  passes.hold++;
   setMeshtex(false);
+  await compileHeld(scene, camera);
+  await depths.compileAsync(meshes[0], camera);
+  depths.warm();
+  passes.hold--;
+  passes.missed = false;
+  render();
+  performance.mark('o9:compiled');
   if (!dbg.freeze) {
     // Walking with ?mode=projection: the blender follows the player (selector at CONFIG.selection.hz).
     let since = Infinity;
@@ -273,7 +311,6 @@ async function initProjection() {
   } else if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
   else await showSweep(i);
   performance.mark('o10:proj-first-frame');
-  await renderer.compileAsync(scene, camera);
   window.__game.projection = {
     proj, setMeshtex, sweeps, render, showSweep, showAt, startWalk, walkFrame, walkMove, walkBlend,
     blendState: () => blender.state(),
