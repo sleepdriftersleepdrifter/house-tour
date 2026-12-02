@@ -52,8 +52,8 @@ for (const walk of WALK_ENGINES) {
     };
     const run = await measure(60, 3.2);
     expect(Math.abs(run - 3.2)).toBeLessThanOrEqual(0.2);
-    const walk = await measure(30, 1.6);
-    expect(Math.abs(walk - 1.6)).toBeLessThanOrEqual(0.2);
+    const walked = await measure(30, 1.6);
+    expect(Math.abs(walked - 1.6)).toBeLessThanOrEqual(0.2);
   });
 
   test(`P2.4 @mobile drag 200px outside joystick turns 50°, two touches work together, no scroll/zoom [${walk}]`, async ({ page }) => {
@@ -84,7 +84,7 @@ for (const walk of WALK_ENGINES) {
   });
 
   test(`P2.4 @desktop no joystick on desktop [${walk}]`, async ({ page }) => {
-    await page.goto('/?mode=meshtex'); // input test: the render mode doesn't matter
+    await page.goto(`/?mode=meshtex&walk=${walk}`); // input test: the render mode doesn't matter
     await page.evaluate(() => window.__game.ready);
     await expect(page.locator('#joystick')).toHaveCount(0);
   });

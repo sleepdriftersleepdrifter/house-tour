@@ -193,7 +193,6 @@ export function createWalker(map, cfg = CONFIG.player, wcfg = CONFIG.walk) {
     if (!hasRoom(x, z)) unstuck();
   };
   body.floorIndex = () => floorIndexAt(feet.y, cfg.floorHeights);
-  body._dbg = { sdf: (x, z) => sdf(L, x, z), ground: (x, z) => ground(x, z, feet.y) };
   return body;
 }
 
