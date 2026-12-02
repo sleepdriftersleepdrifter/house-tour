@@ -52,7 +52,7 @@ read its status board and only the task card you're working on.
 - `showcase.js` (4 MB) is no longer in the tree. Read it from history, never whole:
   `git show ea93f91b:static.matterport.com/showcase/3.1.10.4-0-ga56ce8cdd/js/showcase.js | sed -n 'START,ENDp' | cut -c1-300`
   on a narrow line range (`git fetch --deepen=200 origin main` first if the commit is missing).
-- Don't print binary or large data files (`.dam`, `.bin`, `house.gltf`, the sweeps JSON). Inspect them
+- Don't print binary or large data files (`.dam`, `.bin`, `house.json`, the sweeps JSON). Inspect them
   with small `node -e` / `python3 -c` one-liners that print summaries.
 - Don't read the root build output (`assets/`, `data/`, `sw.js`), `node_modules/` or lockfiles.
 - Test output: use `--reporter=line` and `| tail -40`. On failure, rerun only the failing test.

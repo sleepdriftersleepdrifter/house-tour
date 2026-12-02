@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CONFIG } from './config.js';
 import { createMixer } from './input/mixer.js';
 import { attachKeyboardMouse } from './input/keyboardMouse.js';
@@ -14,8 +13,8 @@ import { showToast } from './ui/toast.js';
 import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
-import { loadAtlas } from './render/meshAtlas.js';
-import { chunkMesh } from './render/chunks.js';
+import { loadAtlasArray } from './render/meshAtlas.js';
+import { fetchHouse, buildHouseMeshes, createMeshTexMaterial } from './render/house.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
@@ -66,43 +65,27 @@ const tilesCtx = { tiles: null, sweeps: null, calibration: null };
 const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
 resize();
 
-// Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
+// Unlit baked mesh: the photos already contain the lighting. The chunks arrive pre-built (O6, tools/build-house.mjs) and
+// all share one material: `meshtex` here, swapped for the projection material by initProjection.
 const meshes = [];
+const house = { meshtex: null, atlas: null, uvStep: 1 };
 let houseBVH = null;
 async function loadHouse() {
-  const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
-  const mats = new Map();
-  gltf.scene.traverse((o) => {
-    if (!o.isMesh) return;
-    meshes.push(o);
-    const src = o.material;
-    if (!mats.has(src)) {
-      const m = new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide });
-      m.userData.atlas = src.userData.atlas;
-      mats.set(src, m);
-    }
-    o.material = mats.get(src);
-    o.userData.meshtex = o.material;
-  });
-  // Full-resolution texture atlases (P1.1) on High; Low keeps the glTF's 512 px atlases (CONFIG).
-  const level = CONFIG.meshTexture[preset];
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
-  if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
-  scene.add(gltf.scene);
-  if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(gltf.scene));
+  const data = await fetchHouse(houseUrl);
+  // The 13 atlases as one texture array: 512 px on Low (CONFIG.meshTexture), the full-resolution tiles above it.
+  house.atlas = await loadAtlasArray(renderer, data.layers, CONFIG.meshTexture[preset], houseUrl);
+  house.uvStep = data.uvStep;
+  house.meshtex = createMeshTexMaterial({ map: house.atlas, uvStep: data.uvStep });
+  const root = new THREE.Group();
+  root.name = 'house';
+  meshes.push(...buildHouseMeshes(data, house.meshtex));
+  root.add(...meshes);
+  scene.add(root);
+  if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(root));
   if (!dbg.freeze) player.setCollider(houseBVH);
-  // Split the atlas meshes into spatial chunks so frustum culling works (render/chunks.js). Done after the collision
-  // geometry is built, which doesn't need them.
-  const split = CONFIG.player.floorHeights.slice(1).map((h, k) => (CONFIG.player.floorHeights[k] + h) / 2);
-  for (const o of meshes.splice(0)) {
-    const parts = chunkMesh(o, CONFIG.render.chunkM, split);
-    o.parent.add(...parts);
-    o.removeFromParent();
-    meshes.push(...parts);
-  }
-  // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
-  // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
-  for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
+  // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
+  // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
   render();
 }
@@ -180,7 +163,7 @@ async function initProjection() {
   const { sweeps, tiles } = tilesCtx;
   const slots = CONFIG.projection.slots[preset];
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
-  const proj = createProjectionMaterial({ slots, depthFormat });
+  const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
   const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat });
   const selector = createSelector(sweeps, houseBVH, { n: slots });
   const res = dbg.res ?? '1k';
@@ -192,7 +175,7 @@ async function initProjection() {
   });
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
   const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
-  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
+  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? house.meshtex : proj.material; };
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
   const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {

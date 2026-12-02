@@ -7,7 +7,8 @@
 // order, integer outputs, so a rerun gives byte-identical files.
 //
 // ── Format (version 2; v1 = O2 raw, no sdf, no STAIRS/LEDGE/CARVED) ────────────────────────────────────────────────────────────────────────────────────────────────
-// Frame: three.js Y-up, the same world as house.gltf. The grid lies in the XZ plane: column ix along +X, row iz along +Z.
+// Frame: three.js Y-up, the same world as the house mesh (house.json). The grid lies in the XZ plane: column ix along +X,
+// row iz along +Z.
 // Cell (ix, iz) covers x ∈ [originMm[0] + ix·cellMm, +cellMm) and z ∈ [originMm[1] + iz·cellMm, +cellMm), in mm.
 // Cell index = iz·nx + ix (row-major). `layers` = number of floors. Layer k holds the walkable spans whose height is in
 // floor k's band (split at the midpoints of `layerFloorY`, like player/collision.js floorIndexAt) and, where layer k has no

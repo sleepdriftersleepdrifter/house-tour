@@ -28,11 +28,11 @@ export function emitSW({ source = 'src/sw.js', tileCap }) {
       // public/ (copied to the output after this hook): mesh, sweeps, calibration, spawns, icons, manifest.
       const pub = cfg.publicDir;
       for (const f of walk(pub).sort()) add(f, fs.readFileSync(path.join(pub, f)));
-      // The low-res mesh texture atlases the glTF points at: archive files next to the build at the site root (read-only;
-      // hashed by size).
-      const gltf = JSON.parse(fs.readFileSync(path.join(pub, 'data/house.gltf'), 'utf8'));
-      for (const { uri } of gltf.images ?? []) {
-        const rel = path.posix.join('data', uri); // house.gltf lives in data/; the page and sw.js are one level up
+      // The low-res (512 px) mesh texture atlases house.json points at: archive files next to the build at the site root
+      // (read-only; hashed by size).
+      const house = JSON.parse(fs.readFileSync(path.join(pub, 'data/house.json'), 'utf8'));
+      for (const { low: uri } of house.layers ?? []) {
+        const rel = path.posix.join('data', uri); // house.json lives in data/; the page and sw.js are one level up
         const file = path.resolve(cfg.root, '..', rel); // the site root is the repo root, one level above game/
         if (!fs.existsSync(file)) this.error(`emit-sw: mesh texture missing from the archive: ${rel}`);
         add(rel, String(fs.statSync(file).size));
