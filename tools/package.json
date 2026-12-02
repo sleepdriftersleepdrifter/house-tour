@@ -6,7 +6,6 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "gltf-validator": "2.0.0-dev.3.10",
     "sharp": "0.35.6"
   }
 }

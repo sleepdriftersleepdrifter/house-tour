@@ -1,22 +1,19 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CONFIG } from './config.js';
 import { createMixer } from './input/mixer.js';
 import { attachKeyboardMouse } from './input/keyboardMouse.js';
 import { createController } from './player/controller.js';
-import { buildCollisionGeometry, createBVH } from './player/collision.js';
+import { buildCollisionGeometry } from './player/collision.js';
+import { createBVHAsync } from './player/bvhAsync.js';
+import { loadWalkmap } from './player/walkmap.js';
 import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
-import { attachTouch } from './input/touch.js';
-import { createJoystick } from './ui/joystick.js';
-import { createGyro } from './input/gyro.js';
-import { createGyroButton } from './ui/gyroButton.js';
 import { showToast } from './ui/toast.js';
-import { showStartOverlay } from './ui/startOverlay.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
-import { loadAtlas } from './render/meshAtlas.js';
-import { chunkMesh } from './render/chunks.js';
+import { loadAtlasArray } from './render/meshAtlas.js';
+import { fetchHouse, buildHouseMeshes, createMeshTexMaterial } from './render/house.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
+import { createDepthPrepass } from './render/depthPrepass.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
@@ -24,10 +21,12 @@ import { parseDebug, installDebug } from './debug.js';
 import { createSettings, detectPreset, deviceFacts, resolveQuality } from './settings.js';
 import { createSettingsPanel } from './ui/settingsPanel.js';
 import { showUpdateToast } from './ui/updateToast.js';
-import { initInstall, requestFullscreenIfInstalled } from './pwa/install.js';
+import { initInstall } from './pwa/install.js';
 import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
+// Collision engine (O4): CONFIG.walk.engine, or ?walk=capsule|walkmap.
+const walkEngine = ['capsule', 'walkmap'].includes(dbg.walk) ? dbg.walk : CONFIG.walk.engine;
 const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
@@ -50,7 +49,17 @@ if (dbg.freeze) {
   player.setPose({ pos: CONFIG.player.startPos, yawDeg: 0, pitchDeg: 0 });
 }
 
-const render = () => renderer.render(scene, camera);
+// The frame. initProjection swaps in the depth pre-pass (O7), which draws the house twice: depth-only, then EQUAL.
+// `frame` keeps the last game frame's counts: depth-cube and calibration renders overwrite renderer.info in between.
+const passes = { prepass: null };
+const frame = { calls: 0, triangles: 0, passes: 1 };
+const render = () => {
+  if (passes.prepass) passes.prepass.render();
+  else renderer.render(scene, camera);
+  frame.calls = renderer.info.render.calls;
+  frame.triangles = renderer.info.render.triangles;
+  frame.passes = passes.prepass?.passes ?? 1;
+};
 
 function resize() {
   const w = dbg.w || innerWidth, h = dbg.h || innerHeight;
@@ -63,73 +72,66 @@ addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
-const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
+const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, frame }, dbg);
 resize();
 
-// Unlit baked mesh: the photos already contain the lighting. Returns the meshes (for material swaps).
+// Unlit baked mesh: the photos already contain the lighting. The chunks arrive pre-built (O6, tools/build-house.mjs) and
+// all share one material: `meshtex` here, swapped for the projection material by initProjection.
 const meshes = [];
+const house = { meshtex: null, atlas: null, uvStep: 1, detail: null, startDetail: () => Promise.resolve() };
+const atlasUsers = []; // materials sampling the atlas array (meshtex, projection): the detail swap updates them all
 let houseBVH = null;
-async function loadHouse() {
-  const gltf = await new GLTFLoader().loadAsync(CONFIG.viewer.houseUrl);
-  const mats = new Map();
-  gltf.scene.traverse((o) => {
-    if (!o.isMesh) return;
-    meshes.push(o);
-    const src = o.material;
-    if (!mats.has(src)) {
-      const m = new THREE.MeshBasicMaterial({ map: src.map, side: THREE.DoubleSide });
-      m.userData.atlas = src.userData.atlas;
-      mats.set(src, m);
-    }
-    o.material = mats.get(src);
-    o.userData.meshtex = o.material;
-  });
-  // Full-resolution texture atlases (P1.1) on High; Low keeps the glTF's 512 px atlases (CONFIG).
-  const level = CONFIG.meshTexture[preset];
+// O10: the 512 px whole atlases gate `ready`; the full-resolution tiles (CONFIG.meshTexture[preset]) stream in after it into
+// a second array that replaces the first (`house.detail` resolves once it has). Low keeps the 512 px array for good.
+const setAtlas = (tex) => { house.atlas = tex; for (const m of atlasUsers) m.uniforms.meshMap.value = tex; };
+async function loadHouse(walkmapP) {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
-  if (level) await Promise.all([...mats.values()].map((m) => loadAtlas(m, level, houseUrl)));
-  scene.add(gltf.scene);
-  if (!dbg.freeze || dbg.mode === 'projection') houseBVH = createBVH(buildCollisionGeometry(gltf.scene));
-  if (!dbg.freeze) player.setCollider(houseBVH);
-  // Split the atlas meshes into spatial chunks so frustum culling works (render/chunks.js). Done after the collision
-  // geometry is built, which doesn't need them.
-  const split = CONFIG.player.floorHeights.slice(1).map((h, k) => (CONFIG.player.floorHeights[k] + h) / 2);
-  for (const o of meshes.splice(0)) {
-    const parts = chunkMesh(o, CONFIG.render.chunkM, split);
-    o.parent.add(...parts);
-    o.removeFromParent();
-    meshes.push(...parts);
+  const data = await fetchHouse(houseUrl);
+  performance.mark('o10:house-fetched');
+  house.uvStep = data.uvStep;
+  house.meshtex = createMeshTexMaterial({ map: null, uvStep: data.uvStep });
+  atlasUsers.push(house.meshtex);
+  const root = new THREE.Group();
+  root.name = 'house';
+  meshes.push(...buildHouseMeshes(data, house.meshtex));
+  root.add(...meshes);
+  scene.add(root);
+  // Concurrently: the atlas download/upload, and the BVH build (in a worker; the main thread only flattens the geometry).
+  const wantBVH = !dbg.freeze || dbg.mode === 'projection';
+  const bvhP = wantBVH ? createBVHAsync(buildCollisionGeometry(root)) : null;
+  setAtlas(await loadAtlasArray(renderer, data.layers, null, houseUrl));
+  performance.mark('o10:atlas-low');
+  const level = CONFIG.meshTexture[preset];
+  if (level) {
+    let started = null; // memoized: started once, after `ready` (it would starve the first frames), or earlier by a frozen test frame
+    house.startDetail = () => (started ??= loadAtlasArray(renderer, data.layers, level, houseUrl).then((tex) => {
+      const low = house.atlas;
+      setAtlas(tex);
+      low.dispose();
+      render();
+    }));
   }
-  // Upload every texture (and its mipmaps) and compile the shaders now, not on whichever later frame first sees
-  // them: otherwise the first turn after spawning hitches (~1 s in software GL) and `ready` comes too early.
-  for (const m of mats.values()) if (m.map) renderer.initTexture(m.map);
+  if (bvhP) houseBVH = await bvhP;
+  performance.mark('o10:bvh');
+  // The BVH stays for rays (sweep line of sight, depth cubes) whichever engine moves the player.
+  if (!dbg.freeze) player.setCollider(houseBVH, await walkmapP);
+  // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
+  // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
+  performance.mark('o10:compiled');
   render();
 }
 
 let spawns = null;
 let gyro = null;
+let touchSetup = null; // the lazily loaded touch module (coarse pointers); `init` waits for it
 const gyroConfig = { ...CONFIG.input.gyro, smoothing: settings.get().gyroSmoothing }; // live copy: the settings panel edits it
 const live = { projection: null }; // per-frame hook set by initProjection when walking with mode=projection
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement, { sens: () => settings.get().mouseSens });
+  // Touch, joystick, gyro and the start overlay only exist on coarse pointers: their code is a separate chunk (O10).
   if (matchMedia('(pointer: coarse)').matches) {
-    attachTouch(mixer, renderer.domElement, createJoystick(), { sens: () => settings.get().touchSens });
-    let toast = null;
-    const button = createGyroButton(() => gyro.toggle());
-    gyro = createGyro({
-      mixer, fake: dbg.gyro === 'fake', config: gyroConfig,
-      getYaw: () => player.getState().yaw * Math.PI / 180,
-      onChange: (s) => { button.set(s); if (s.available) toast?.close(); },
-      onFallback: (reason) => {
-        toast?.close();
-        toast = showToast(reason === 'denied'
-          ? 'Motion access was denied. Drag to look around instead.'
-          : 'No motion sensor found. Drag to look around instead.');
-      },
-    });
-    // Installed app: go fullscreen on this tap (a user gesture). The gyro permission request (iOS asks per app) stays in it too.
-    showStartOverlay(() => { requestFullscreenIfInstalled(); return gyro.start(); });
+    touchSetup = import('./input/touchSetup.js').then((m) => { gyro = m.setupTouch({ mixer, renderer, settings, dbg, gyroConfig, player }); });
   }
   // Settings panel (P5.2). FOV / eye height / gyro smoothing apply live; a different quality needs a reload.
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -180,7 +182,8 @@ async function initProjection() {
   const { sweeps, tiles } = tilesCtx;
   const slots = CONFIG.projection.slots[preset];
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
-  const proj = createProjectionMaterial({ slots, depthFormat });
+  const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
+  atlasUsers.push(proj.material);
   const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat });
   const selector = createSelector(sweeps, houseBVH, { n: slots });
   const res = dbg.res ?? '1k';
@@ -192,7 +195,11 @@ async function initProjection() {
   });
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
   const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
-  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? m.userData.meshtex : proj.materialFor(m.userData.meshtex); };
+  const setMeshtex = (on) => { for (const m of meshes) m.material = on ? house.meshtex : proj.material; };
+  passes.prepass = createDepthPrepass({
+    renderer, scene, camera, meshtex: house.meshtex, projection: proj.material,
+    mainMaterial: () => meshes[0]?.material, enabled: CONFIG.perf.depthPrepass,
+  });
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
   const showSweep = async (i, { yaw = dbg.yaw ?? 0, pitch = dbg.pitch ?? 0 } = {}) => {
@@ -253,6 +260,7 @@ async function initProjection() {
     blender.reset();
     return walkFrame(0, 0);
   };
+  performance.mark('o10:proj-created');
   const i = dbg.sweep ?? 0;
   setMeshtex(false);
   if (!dbg.freeze) {
@@ -266,6 +274,7 @@ async function initProjection() {
     };
   } else if (dbg.cam) proj.setSweep(sweeps[i], await tiles.get(i, res), depths.get(sweeps[i], [i]));
   else await showSweep(i);
+  performance.mark('o10:proj-first-frame');
   await renderer.compileAsync(scene, camera);
   window.__game.projection = {
     proj, setMeshtex, sweeps, render, showSweep, showAt, startWalk, walkFrame, walkMove, walkBlend,
@@ -274,6 +283,10 @@ async function initProjection() {
     setOcclusion: (on) => { proj.setOcclusion(on); render(); },
     depthStats: () => depths.stats(),
     programs: () => renderer.info.programs.length,
+    // O7: depth pre-pass toggle and the debug overdraw counter (shaded fragments / covered pixels of the main pass).
+    setPrepass: (on) => { passes.prepass.enabled = on; render(); },
+    prepassActive: () => passes.prepass.active,
+    overdraw: (opts) => passes.prepass.countOverdraw(opts),
     calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
   };
 }
@@ -292,12 +305,23 @@ async function initSkybox() {
 }
 
 async function init() {
-  await initTiles();
-  if (dbg.mode === 'skybox') return initSkybox();
-  await loadHouse();
+  // Everything the first frame needs is requested at once: sweeps + calibration, the house (json, bin, atlases; BVH in a
+  // worker), the walkmap (2 MB; if it fails, the capsule body takes over) and the spawns. Debug modes that skip the house
+  // don't fetch it.
+  const walkmapP = !dbg.freeze && walkEngine === 'walkmap'
+    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, using the capsule body:', e); return null; })
+    : Promise.resolve(null);
+  const spawnsP = dbg.freeze || dbg.mode === 'skybox' ? null : loadSpawns();
+  spawnsP?.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
+  if (dbg.mode === 'skybox') { await initTiles(); return initSkybox(); }
+  await Promise.all([initTiles(), loadHouse(walkmapP), touchSetup]);
+  performance.mark('o10:house-loaded');
   if (dbg.mode === 'projection') await initProjection();
+  performance.mark('o10:projection');
+  // Frozen (pixel-test) frames show the final textures: wait for the detail atlas before `ready`.
+  if (dbg.freeze) await house.startDetail();
   if (dbg.freeze) return;
-  spawns = await loadSpawns();
+  spawns = await spawnsP;
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
   if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0), eyeHeight()));
   window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i), eyeHeight())); render(); };
@@ -309,6 +333,9 @@ init().then(async () => {
   // `ready` = the first real frame has been presented (the GPU work above is done), not merely submitted.
   await nextFrame(); await nextFrame();
   markReady();
+  // O10: the full-resolution atlas streams in after the first frame. `__game.detail` resolves once it is in place.
+  // A short delay first: the upload (and its mip chain) would otherwise stall the first seconds of play.
+  window.__game.detail = new Promise((r) => setTimeout(r, CONFIG.perf.detailDelayMs)).then(() => house.startDetail());
   // Offline support (P5.5): production builds only, and after the first frame so the 10 MB precache doesn't compete with loading.
   if (import.meta.env.PROD) registerServiceWorker({ onUpdate: (reload) => showUpdateToast(reload), checkMs: CONFIG.pwa.updateCheckMs }).catch(() => {});
 });

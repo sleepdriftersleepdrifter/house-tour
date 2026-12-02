@@ -20,12 +20,13 @@ export function parseDebug(search = location.search) {
     quality: q.get('quality'),
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
+    walk: q.get('walk'), // collision engine override (O4): 'capsule' | 'walkmap'
   };
 }
 
 const D2R = Math.PI / 180;
 
-// Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player }.
+// Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player, frame (last game frame counts) }.
 export function installDebug(ctx, dbg) {
   const { camera, renderer } = ctx;
   const euler = { yaw: 0, pitch: 0 };
@@ -52,9 +53,13 @@ export function installDebug(ctx, dbg) {
     settings: ctx.settings,
     stats: () => ({
       frame: renderer.info.render.frame,
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
+      // The last game frame (render()), not whatever rendered last (depth cubes, calibration). O7: `passes` = 2 with the
+      // depth pre-pass, and calls/triangles sum both passes.
+      calls: ctx.frame.calls,
+      triangles: ctx.frame.triangles,
+      passes: ctx.frame.passes,
       textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
       geometries: renderer.info.memory.geometries,
       ...(ctx.tiles ? ctx.tiles.stats() : {}),
     }),

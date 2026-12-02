@@ -57,3 +57,7 @@ export async function gyro(page, { alpha = 0, beta = 0, gamma = 0 }, screenAngle
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: a, beta: b, gamma: g, absolute: false }));
   }, [alpha, beta, gamma, screenAngle]);
 }
+
+// Collision engines the movement specs (P2.2–P2.4) run under (O4): the default from CONFIG.walk.engine, and each engine
+// forced with ?walk=. O5 deletes the capsule body and this list.
+export const WALK_ENGINES = ['capsule', 'walkmap'];

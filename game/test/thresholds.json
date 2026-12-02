@@ -92,5 +92,70 @@
     "testTileCap": 150,
     "minTileHits": 24,
     "hintCount": 1
+  },
+  "O1": {
+    "reportOnly": true,
+    "callsMax": 352,
+    "poses": {
+      "sweep0": 0,
+      "upstairs": 20,
+      "stairs": 17
+    },
+    "walkSeconds": 20,
+    "probe": {
+      "walks": 922,
+      "blocked": 202,
+      "raised": 114,
+      "trapped": 3,
+      "canMoveInOnly1to3Of16": 5,
+      "stuckSpots": 74,
+      "tripodOverlaps": 34,
+      "randomTrapStates": 2000,
+      "randomTrapTrapped": 73,
+      "randomTrapRaised": 293
+    }
+  },
+  "O2": {
+    "sweepsWalkableMin": 163,
+    "buildSecondsMax": 60
+  },
+  "O3": {
+    "sweepsSdfOkMin": 163,
+    "sdfMarginM": 0.05,
+    "routesClosedMax": 0,
+    "routesKeptAtRadiusMin": 363,
+    "wallNearM": 0.3
+  },
+  "O4": {
+    "pathsFailedMax": 0,
+    "pathsNoPathPairsMax": 22,
+    "pathsRaisedMax": 0,
+    "walksTrappedMax": 0,
+    "walksRaisedMax": 0,
+    "randomTrappedMax": 0,
+    "randomRaisedMax": 0,
+    "teleportStates": 400
+  },
+  "O6": {
+    "callsMax": {
+      "sweep0": 20,
+      "upstairs": 5,
+      "stairs": 42
+    },
+    "programsMax": 3,
+    "houseBinBytesMax": 2500000,
+    "chunksMax": 20
+  },
+  "O10": {
+    "o1BaselineBytesBeforeReady": 24500000,
+    "bytesBeforeReadyFractionMax": 0.6,
+    "requestsBeforeReadyMax": 120,
+    "concurrentStartSlackMs": 50,
+    "loadLongTaskMsReportOver": 200,
+    "loadLongTaskJsMsMax": 200
+  },
+  "O7": {
+    "overdrawMax": 1.05,
+    "imageDiffFracMax": 0
   }
 }

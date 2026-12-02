@@ -1,30 +1,26 @@
-// Test helper: load house.gltf geometry (merged, world-space) and the aligned sweeps (three.js Y-up via coords.mjs).
+// Test helper: load the house mesh (house.json + house.bin, O6 format: src/render/houseFormat.js) as one merged
+// world-space geometry, and the aligned sweeps (three.js Y-up via coords.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { mpToThreePos } from '../../../tools/lib/coords.mjs';
+import { decodeHouse, mergeWorld } from '../../src/render/houseFormat.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const data = path.join(root, 'game/public/data');
 
+/** The decoded house: { posStep, uvStep, layers, chunks } (see houseFormat.js). */
+export function loadHouse() {
+  const manifest = JSON.parse(fs.readFileSync(path.join(data, 'house.json'), 'utf8'));
+  return decodeHouse(manifest, fs.readFileSync(path.join(data, manifest.bin)));
+}
+
+/** Every chunk merged: float32 world positions + uint32 index (no other attributes). */
 export function loadHouseGeometry() {
-  const gltf = JSON.parse(fs.readFileSync(path.join(root, 'game/public/data/house.gltf'), 'utf8'));
-  const bin = fs.readFileSync(path.join(root, 'game/public/data', gltf.buffers[0].uri));
-  const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
-  const view = (i) => {
-    const a = gltf.accessors[i], bv = gltf.bufferViews[a.bufferView];
-    const off = (bv.byteOffset || 0) + (a.byteOffset || 0);
-    const n = a.count * (a.type === 'VEC3' ? 3 : 1);
-    return a.componentType === 5126 ? new Float32Array(ab, off, n) : new Uint32Array(ab, off, n);
-  };
-  const prims = gltf.meshes[0].primitives;
-  const pos = view(prims[0].attributes.POSITION);
-  const parts = prims.map((p) => view(p.indices));
-  const index = new Uint32Array(parts.reduce((s, a) => s + a.length, 0));
-  let o = 0;
-  for (const a of parts) { index.set(a, o); o += a.length; }
+  const { position, index } = mergeWorld(loadHouse());
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   return geo;
 }

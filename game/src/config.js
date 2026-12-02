@@ -1,12 +1,11 @@
 // All tunables live here.
 export const CONFIG = {
   debug: { defaultWidth: 0, defaultHeight: 0 },
-  // Mesh texture atlases (P1.1) assembled at runtime from the archive's 512 px tiles: '2k' = 13 × 16 MB on the GPU,
-  // '1k' = 13 × 4 MB. null = keep the glTF's own 512 px whole atlases (13 × 1 MB): phones / quality=low, so the mesh
-  // stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the final preset table).
-  // Per quality preset (P5.2): Low keeps the glTF's 512 px atlases, Medium 1k, High 2k.
+  // Mesh texture atlases (P1.1; O6: one texture array, a layer per atlas) assembled at runtime from the archive's 512 px
+  // tiles: '2k' = 13 × 16 MB on the GPU, '1k' = 13 × 4 MB. null = the archive's own 512 px whole atlases (13 × 1 MB):
+  // phones / quality=low, so the mesh stays out of the Low preset's ~75 MB panorama budget (P5.2 owns the preset table).
   meshTexture: { low: null, medium: '1k', high: '2k' },
-  viewer: { houseUrl: './data/house.gltf', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
+  viewer: { houseUrl: './data/house.json', startPos: [-3.4, 15, -5.6], startTarget: [-3.4, 0, -5.7] },
   input: {
     mouseSensitivity: 0.0022, // rad per pixel
     touchLookDegPerPx: 0.25,
@@ -27,6 +26,27 @@ export const CONFIG = {
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)
   },
+  // Walkmap (OPTIMIZATION §3.1, built offline by tools/build-walkmap.mjs into data/walkmap.{bin,json}).
+  // cellM = grid cell; a span is walkable if its normal is within maxSlopeDeg of up; neighbours connect if |Δh| <= stepM;
+  // a span is blocked if geometry fills the body band [clearM, headM] above it; hits closer than mergeM are one surface;
+  // a sweep's floor position seeds the flood fill from the span within seedTolM of it.
+  // Cleanup (O3): no-floor seams up to crackMaxCells wide and pinholes up to pinholeMaxCells are filled; ramp components sloped stairMinSlopeDeg..stairMaxSlopeDeg rising >= stairMinRiseM, about
+  // stairMinWidthM wide, with agreeing directions (stairDirMin) are STAIRS, grown by stairGrowM; blocked specks < minBlockCells are freed, walkable islands without a sweep
+  // < minHoleCells dropped; a tripodFreeM disc per sweep and a (player.radius + doorMarginM) corridor along open neighbour
+  // lines are kept free; the SDF is clamped at sdfClampM; a sweep is reported ok if its SDF >= radius + sweepSdfMarginM.
+  walk: { cellM: 0.05, maxSlopeDeg: 50, stepM: 0.2, clearM: 0.35, headM: 1.8, mergeM: 0.05, seedTolM: 0.15,
+    stairMinSlopeDeg: 25, stairMaxSlopeDeg: 60, stairMinRiseM: 0.4, stairMinWidthM: 0.5, stairDirMin: 0.8, stairGrowM: 0.4,
+    crackMaxCells: 2, pinholeMaxCells: 4, minBlockCells: 4, minHoleCells: 40, tripodFreeM: 0.35, doorMarginM: 0.02, sdfClampM: 2, sweepSdfMarginM: 0.05,
+    // Runtime walker (O4, player/walker.js). engine: 'capsule' (createBody vs the mesh) or 'walkmap'; ?walk= overrides it.
+    // pushIters = SDF push-outs per move; feet height = mean of the height field at the centre and 4 points footprintM away;
+    // on the ground the feet follow the floor down by up to snapDownM per substep (more = a fall under gravity); height
+    // samples further than heightTolM from the feet's floor are ignored; moves are split into substeps ≤ maxSubstepM; a
+    // teleport without room to move goes to the nearest cell of the sweep-connected free region with SDF ≥ r + unstuckMarginM
+    // within unstuckSearchM (cost = distance + unstuckUpCost × climb or unstuckDownCost × drop). The walker's circle is player.radius − sdfBiasM: the SDF measures to
+    // the obstacle cell's edge, up to a cell before the surface (measured: walls stop 0.28–0.30 m away at the full radius,
+    // the capsule 0.24–0.26 m), so the bias keeps the capsule's clearance.
+    engine: 'capsule', sdfBiasM: 0.04, url: './data/walkmap.json', pushIters: 2, footprintM: 0.12, snapDownM: 0.25, heightTolM: 0.3, maxSubstepM: 0.1,
+    unstuckSearchM: 3, unstuckMarginM: 0.02, unstuckUpCost: 10, unstuckDownCost: 1 },
   // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to the build at the site root (and at the
   // dev server root). './' not '../': on a Pages project site '../' would leave /<repo>/.
   sweepsUrl: './data/sweeps.json',
@@ -52,8 +72,15 @@ export const CONFIG = {
   // Blending (P4.4): fade-in/out time of a sweep entering/leaving the active set, ε of the 1/(ε + d²) distance term (m²),
   // exponent of the facing term, and the mesh texture's fixed weight (it only shows where no sweep sees the surface).
   blend: { fadeMs: 300, distEpsM2: 0.1, normalPow: 0.5, fallbackEps: 1e-3 },
-  // Spatial chunks of the house mesh (cell edge, metres) so frustum culling can skip what is off-screen (render/chunks.js).
-  render: { chunkM: 3 },
+  // Spatial chunks of the house mesh, built offline by tools/build-house.mjs (O6): cells of chunkM metres on X/Z (one set
+  // per floor, split at player.floorHeights), across all atlases (one material); a cell with fewer than chunkMinTris
+  // triangles is merged into the same-floor cell that keeps the merged bounding box smallest. Rerun the tool after a change.
+  render: { chunkM: 7, chunkMinTris: 3000 },
+  // Performance (O7+). depthPrepass: in mode=projection, draw the house depth-only first, then the projection pass with
+  // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
+  // detailDelayMs: how long after `ready` the full-resolution mesh atlas starts streaming in (O10).
+  // uploadSliceMs: a decoded tile batch is uploaded in slices of this many ms, yielding between them (sweeps/tileLoader.js).
+  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 25 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {
