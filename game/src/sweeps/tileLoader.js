@@ -109,7 +109,17 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
     if (worker) {
       const id = nextJob++;
       await new Promise((resolve, reject) => {
-        jobs.set(id, { onBatch: (batch) => batch.forEach(put), resolve, reject });
+        // O10: a batch is uploaded in slices of at most CONFIG.perf.uploadSliceMs, yielding between them, so a first-sweep
+        // upload is several short main-thread tasks instead of one long one. `done` waits for the queued slices.
+        let chain = Promise.resolve();
+        const slice = async (batch) => {
+          let t0 = performance.now();
+          for (const b of batch) {
+            put(b);
+            if (performance.now() - t0 > CONFIG.perf.uploadSliceMs) { await new Promise((r) => setTimeout(r)); t0 = performance.now(); }
+          }
+        };
+        jobs.set(id, { onBatch: (batch) => { chain = chain.then(() => slice(batch)); }, resolve: () => chain.then(resolve, reject), reject });
         const onAbort = () => { jobs.delete(id); worker.postMessage({ abort: id }); reject(abortError()); };
         if (controller.signal.aborted) return onAbort();
         controller.signal.addEventListener('abort', onAbort, { once: true });

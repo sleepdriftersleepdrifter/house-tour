@@ -141,7 +141,8 @@
     "bytesBeforeReadyFractionMax": 0.6,
     "requestsBeforeReadyMax": 120,
     "concurrentStartSlackMs": 50,
-    "loadLongTaskMsReportOver": 200
+    "loadLongTaskMsReportOver": 200,
+    "loadLongTaskJsMsMax": 200
   },
   "O7": {
     "overdrawMax": 1.05,
