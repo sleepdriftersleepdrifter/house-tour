@@ -157,5 +157,10 @@
   "O7": {
     "overdrawMax": 1.05,
     "imageDiffFracMax": 0
+  },
+  "O8": {
+    "trianglesFractionMax": 0.5,
+    "ssimMin": 0.995,
+    "stepM": 0.05
   }
 }

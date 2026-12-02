@@ -76,6 +76,18 @@ export const CONFIG = {
   // per floor, split at player.floorHeights), across all atlases (one material); a cell with fewer than chunkMinTris
   // triangles is merged into the same-floor cell that keeps the merged bounding box smallest. Rerun the tool after a change.
   render: { chunkM: 7, chunkMinTris: 3000 },
+  // Precomputed visibility (O8; tools/build-pvs.mjs -> data/pvs.{json,bin}, format in render/pvsFormat.js). Walk cells =
+  // connected walkable parts of cellMm squares on the walkmap grid; chunk triangles grouped in clusters of clusterMm. A
+  // cluster is visible from a walk cell if a ray from one of its eye points (eyeHeights above the floor) reaches one of its
+  // samples (the samplesPerCluster largest triangles' centroids plus as many spread over the rest) to within rayEpsM; then
+  // dilated by one cell. Candidate sweeps of a cell: a clear ray to an eye point or a losGridMm grid point of it. An eye
+  // off the walk cells snaps to the nearest walkable walkmap cell within snapMm. Sweep line of sight: a horizon table per
+  // sweep, `bins` azimuths × the elevation bands between elEdgesDeg, each the nearest hit (up to maxM) over sub-rays
+  // spread across the band (subAz per bin, about subElDeg apart): conservative, a ray through the band that is blocked
+  // shows as blocked. enabled: cull with it (?pvs=0: frustum only). Rerun the tool after changing anything but enabled/url.
+  pvs: { url: 'data/pvs.json', enabled: true, cellMm: 1000, clusterMm: 2000, samplesPerCluster: 12, rayEpsM: 0.02,
+    eyeHeights: [1.32, 1.6], losGridMm: 200, snapMm: 300,
+    horizon: { bins: 256, elEdgesDeg: [-22, -14, -6, -2, 2, 6, 14, 22], subAz: 4, subElDeg: 1, minM: 0.05, maxM: 40 } },
   // Performance (O7+). depthPrepass: in mode=projection, draw the house depth-only first, then the projection pass with
   // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
   // detailDelayMs: how long after `ready` the full-resolution mesh atlas starts streaming in (O10).

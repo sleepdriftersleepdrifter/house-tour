@@ -1,5 +1,5 @@
 // Debug/test hooks driven by URL params (see PLAN P0.2).
-// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8&occlusion=0
+// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8&occlusion=0&pvs=0
 const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function parseDebug(search = location.search) {
@@ -21,6 +21,7 @@ export function parseDebug(search = location.search) {
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
     walk: q.get('walk'), // collision engine override (O4): 'capsule' | 'walkmap'
+    pvs: num(q.get('pvs')), // O8: ?pvs=0 = no precomputed-visibility culling (frustum only)
   };
 }
 

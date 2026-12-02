@@ -52,9 +52,10 @@ export function chooseDepthFormat(renderer, force) {
  * @param scene    scene holding only the house (rendered with an override material; background suppressed)
  * @param size     cube face size (CONFIG.depth.size[preset])
  * @param format   'float' | 'rgba8'
+ * @param beforeRender (sweep) => void, called right before a cube is rendered (O8: cull to the sweep's PVS)
  * `get(sweep)` -> the sweep's depth cube texture (rendered on a miss). `keep` ids are never evicted (the active set).
  */
-export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB }) {
+export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, beforeRender = null }) {
   const packed = format === 'rgba8';
   const material = new THREE.ShaderMaterial({
     name: 'DepthDistance', vertexShader, side: THREE.DoubleSide,
@@ -75,6 +76,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
     cam.position.fromArray(sweep.pos);
     cam.updateMatrixWorld();
     material.uniforms.origin.value.fromArray(sweep.pos);
+    beforeRender?.(sweep);
     const { background, overrideMaterial } = scene;
     const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
     scene.background = null; scene.overrideMaterial = material;
