@@ -161,7 +161,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
-| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | todo |
+| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
 ```mermaid
@@ -400,6 +400,8 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
    back up after 3 s under. It's bounded per preset (`perf.maxDpr`: Low 1.5, Medium 2, High 2). MSAA is off on Low,
    with no replacement (§6).
 3. Still render-on-demand: an idle view renders nothing (the existing behaviour stays tested).
+4. Hide shader-compile stalls (added 2026-12-02, moved from O10): use `KHR_parallel_shader_compile` where available and keep
+   the start overlay / first frame until the programs are linked. Report the remaining program-link long tasks per §3.4.
 
 **Done when**
 - Scripted 20 s walk in `mode=projection` with new sweeps entering: **0 long tasks > 50 ms** after `ready` in the
@@ -419,6 +421,27 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - Bytes fetched before `ready` are **≤ 60 % of the O1 baseline**.
 - Main-thread long tasks during load: none > 200 ms (reported for the rest).
 - Bundle size is reported and doesn't grow.
+
+*Changed by the human on 2026-12-02: shader-link stalls under SwiftShader are native GPU time, not gated per §3.4; moved to O9.
+The gate is the JS self-time of each load long task (≤ `O10.loadLongTaskJsMsMax`, 200 ms); the full durations are reported.*
+
+**Result (done):** `init()` requests sweeps, calibration, the house (json, bin), the walkmap (O4) and the spawns at once. The collision BVH is built in three-mesh-bvh's own bundled worker script
+(`player/bvhAsync.js`; a serialized BVH would be 2.57 MB, 1.18 roots + 1.39 index, against a 74 ms rebuild in node, so
+it loses). The 512 px whole atlases gate `ready`; the full-resolution tiles stream into a second array after it and replace
+the first (`__game.detail`; frozen test frames wait for it, Low never starts it). The touch / joystick / gyro / start-overlay
+code is a lazy chunk that desktop never loads.
+- **Bytes before `ready`** (O1 method: dev server, desktop = 2k tiles): baseline 24.5 MB / 250 requests, 19.5 MB at the start of O10
+  (after O6), now **11.8 MB / 59 requests = 48 %** of the baseline (gate: 60 %). 7.9 MB of that is the unminified dev
+  JS (three.js 6 MB), the same in the baseline; the shipped site fetches about 3.7 MB (house 2.4 + atlases 0.65 + JS 0.63).
+- **Main-thread long tasks before `ready`** (SwiftShader): was 9 including one of 5.5 s; now 5 to 6, 2 to 4 of them over 200 ms.
+  A CPU profile shows these as native time: the two shader links (~540 and ~720 ms; `KHR_parallel_shader_compile` is missing, so
+  three links synchronously) and the first software-GL draw. Those are not gated (moved to O9, see the card note). The gate is the
+  **JS self-time inside each long task: worst 74 ms** (limit 200). The first-sweep tile upload was the one real JS cost
+  (318 ms in one task); batches are now uploaded in `perf.uploadSliceMs` slices that yield in between.
+  `test-results/perf-load.json` lists every load long task, its JS self-time and the phase marks (`o10:*`).
+- **Bundle:** entry chunk 631,904 → 627,998 B (−3.9 KB); the BVH worker script is a separate 138,471 B classic script that only
+  the worker loads, and the `touchSetup` chunk is 5,675 B. Named three imports gain nothing: the namespace is only used with
+  static member access, and the bundle already has no geometry / animation classes.
 
 ### O11 — Ship
 
