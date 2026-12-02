@@ -115,6 +115,10 @@
       "randomTrapRaised": 293
     }
   },
+  "O2": {
+    "sweepsWalkableMin": 162,
+    "buildSecondsMax": 60
+  },
   "O6": {
     "callsMax": {
       "sweep0": 20,

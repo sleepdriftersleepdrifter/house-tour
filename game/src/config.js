@@ -26,6 +26,11 @@ export const CONFIG = {
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)
   },
+  // Walkmap (OPTIMIZATION §3.1, built offline by tools/build-walkmap.mjs into data/walkmap.{bin,json}).
+  // cellM = grid cell; a span is walkable if its normal is within maxSlopeDeg of up; neighbours connect if |Δh| <= stepM;
+  // a span is blocked if geometry fills the body band [clearM, headM] above it; hits closer than mergeM are one surface;
+  // a sweep's floor position seeds the flood fill from the span within seedTolM of it.
+  walk: { cellM: 0.05, maxSlopeDeg: 50, stepM: 0.2, clearM: 0.35, headM: 1.8, mergeM: 0.05, seedTolM: 0.15 },
   // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to the build at the site root (and at the
   // dev server root). './' not '../': on a Pages project site '../' would leave /<repo>/.
   sweepsUrl: './data/sweeps.json',

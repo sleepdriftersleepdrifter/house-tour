@@ -153,7 +153,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | ID | Task | Depends on | Status |
 |----|------|------------|--------|
 | O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | done |
-| O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | todo |
+| O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | done |
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | todo |
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
