@@ -26,7 +26,7 @@ export function parseDebug(search = location.search) {
 
 const D2R = Math.PI / 180;
 
-// Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player }.
+// Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player, frame (last game frame counts) }.
 export function installDebug(ctx, dbg) {
   const { camera, renderer } = ctx;
   const euler = { yaw: 0, pitch: 0 };
@@ -53,8 +53,11 @@ export function installDebug(ctx, dbg) {
     settings: ctx.settings,
     stats: () => ({
       frame: renderer.info.render.frame,
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
+      // The last game frame (render()), not whatever rendered last (depth cubes, calibration). O7: `passes` = 2 with the
+      // depth pre-pass, and calls/triangles sum both passes.
+      calls: ctx.frame.calls,
+      triangles: ctx.frame.triangles,
+      passes: ctx.frame.passes,
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,
       geometries: renderer.info.memory.geometries,

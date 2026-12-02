@@ -133,9 +133,9 @@ test('P4.5 @desktop tiles are fetched and decoded in a worker; the house is chun
   const r = await page.evaluate(async () => {
     const g = window.__game;
     await g.tiles.get(5, '1k');
-    return { worker: g.tiles.usingWorker(), fetched: g.tiles.stats().tilesFetched, calls: g.stats().calls, tris: g.stats().triangles };
+    return { worker: g.tiles.usingWorker(), fetched: g.tiles.stats().tilesFetched, calls: g.stats().calls, tris: g.stats().triangles / g.stats().passes };
   });
-  console.log(`P4.5 worker ${r.worker}, tiles fetched ${r.fetched}, last frame ${r.calls} draw calls / ${r.tris} triangles`);
+  console.log(`P4.5 worker ${r.worker}, tiles fetched ${r.fetched}, last frame ${r.calls} draw calls / ${r.tris} triangles per pass`);
   expect(r.worker).toBe(true);
   expect(r.fetched).toBeGreaterThanOrEqual(24);
   expect(r.tris).toBeLessThan(115743); // frustum culling drops off-screen chunks (the whole house is 115,743)
