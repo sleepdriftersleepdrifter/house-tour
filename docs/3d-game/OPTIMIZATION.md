@@ -342,8 +342,8 @@ Anything touching input or layout passes e2e on `desktop` and `mobile`.
 1. Depth cubes: one face per frame (the slot fades in once all 6 are done). Tile/atlas uploads go through a per-frame
    byte budget (`perf.uploadBytesPerFrame`).
 2. Adaptive render scale: an EMA of frame time. Step DPR down (to `perf.minScale`) when it's over budget for 1 s, and
-   back up after 3 s under. It's bounded per preset (`perf.maxDpr`: Low 1.5, Medium 2, High 2). MSAA is off on Low
-   (and replaced by nothing or FXAA if a test shows aliasing is objectionable; that's for the human to decide).
+   back up after 3 s under. It's bounded per preset (`perf.maxDpr`: Low 1.5, Medium 2, High 2). MSAA is off on Low,
+   with no replacement (§6).
 3. Still render-on-demand: an idle view renders nothing (the existing behaviour stays tested).
 
 **Done when**
@@ -373,13 +373,12 @@ walk feels sticky). It doesn't block anything.
 
 ---
 
-## 6. Decisions for the human
+## 6. Decisions (made by the human, 2026-12-02)
 
-1. **Does furniture block you?** The default in this plan: walls, banisters and anything that fills the body band
-   (≥ 0.35 m up to head height) block, so beds, sofas and tables are solid, but **nothing is climbable** and floor
-   clutter below 0.35 m is ignored. The alternative is that only walls and stairs are solid and you walk through all
-   furniture (set `walk.clearM` to about 1.2 m). Either way, nothing will get you stuck.
-2. **Antialiasing on Low** once MSAA is off (O9): none, or FXAA (a cheap pass, slightly soft).
+1. **Furniture blocks you.** Walls, banisters and anything that fills the body band (≥ `walk.clearM` = 0.35 m up to
+   head height) are solid, so beds, sofas and tables block. **Nothing is climbable** except stairs and real steps, and
+   floor clutter below 0.35 m is ignored.
+2. **No antialiasing on Low** once MSAA is off (O9). Don't add FXAA unless the human asks for it.
 
 ---
 
