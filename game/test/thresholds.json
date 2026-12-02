@@ -116,7 +116,14 @@
     }
   },
   "O2": {
-    "sweepsWalkableMin": 162,
+    "sweepsWalkableMin": 163,
     "buildSecondsMax": 60
+  },
+  "O3": {
+    "sweepsSdfOkMin": 163,
+    "sdfMarginM": 0.05,
+    "routesClosedMax": 0,
+    "routesKeptAtRadiusMin": 363,
+    "wallNearM": 0.3
   }
 }

@@ -31,7 +31,13 @@ export const CONFIG = {
   // cellM = grid cell; a span is walkable if its normal is within maxSlopeDeg of up; neighbours connect if |Δh| <= stepM;
   // a span is blocked if geometry fills the body band [clearM, headM] above it; hits closer than mergeM are one surface;
   // a sweep's floor position seeds the flood fill from the span within seedTolM of it.
-  walk: { cellM: 0.05, maxSlopeDeg: 50, stepM: 0.2, clearM: 0.35, headM: 1.8, mergeM: 0.05, seedTolM: 0.15 },
+  // Cleanup (O3): no-floor seams up to crackMaxCells wide and pinholes up to pinholeMaxCells are filled; ramp components sloped stairMinSlopeDeg..stairMaxSlopeDeg rising >= stairMinRiseM, about
+  // stairMinWidthM wide, with agreeing directions (stairDirMin) are STAIRS, grown by stairGrowM; blocked specks < minBlockCells are freed, walkable islands without a sweep
+  // < minHoleCells dropped; a tripodFreeM disc per sweep and a (player.radius + doorMarginM) corridor along open neighbour
+  // lines are kept free; the SDF is clamped at sdfClampM; a sweep is reported ok if its SDF >= radius + sweepSdfMarginM.
+  walk: { cellM: 0.05, maxSlopeDeg: 50, stepM: 0.2, clearM: 0.35, headM: 1.8, mergeM: 0.05, seedTolM: 0.15,
+    stairMinSlopeDeg: 25, stairMaxSlopeDeg: 60, stairMinRiseM: 0.4, stairMinWidthM: 0.5, stairDirMin: 0.8, stairGrowM: 0.4,
+    crackMaxCells: 2, pinholeMaxCells: 4, minBlockCells: 4, minHoleCells: 40, tripodFreeM: 0.35, doorMarginM: 0.02, sdfClampM: 2, sweepSdfMarginM: 0.05 },
   // Panorama tiles (P3.2). baseUrl is relative to the page: the archive sits next to the build at the site root (and at the
   // dev server root). './' not '../': on a Pages project site '../' would leave /<repo>/.
   sweepsUrl: './data/sweeps.json',
