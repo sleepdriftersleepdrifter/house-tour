@@ -161,7 +161,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
-| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | todo |
+| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | blocked (4 load long tasks > 200 ms remain under SwiftShader: 536 / 718 / 855 ms, all native GL work; the other Done-when items are met) |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
 ```mermaid
@@ -394,6 +394,25 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - Bytes fetched before `ready` are **≤ 60 % of the O1 baseline**.
 - Main-thread long tasks during load: none > 200 ms (reported for the rest).
 - Bundle size is reported and doesn't grow.
+
+**Result (blocked on one item):** `init()` requests sweeps, calibration, the house (json, bin) and the spawns at once (O4 adds
+`walkmap.bin` to the same `Promise.all`). The collision BVH is built in three-mesh-bvh's own bundled worker script
+(`player/bvhAsync.js`; a serialized BVH would be 2.57 MB, 1.18 roots + 1.39 index, against a 74 ms rebuild in node, so
+it loses). The 512 px whole atlases gate `ready`; the full-resolution tiles stream into a second array after it and replace
+the first (`__game.detail`; frozen test frames wait for it, Low never starts it). The touch / joystick / gyro / start-overlay
+code is a lazy chunk that desktop never loads.
+- **Bytes before `ready`** (O1 method: dev server, desktop = 2k tiles): baseline 24.5 MB / 250 requests, 19.5 MB at the start of O10
+  (after O6), now **11.8 MB / 59 requests = 48 %** of the baseline (gate: 60 %). 7.9 MB of that is the unminified dev
+  JS (three.js 6 MB), the same in the baseline; the shipped site fetches about 3.7 MB (house 2.4 + atlases 0.65 + JS 0.63).
+- **Main-thread long tasks before `ready`** (SwiftShader, 6 tasks): was 9 including one of 5.5 s; now 55 / 536 / 139 / 718 / ~900 / ~650 ms,
+  **4 are over 200 ms**. A CPU profile shows them as native time: the meshtex program link (~540 ms; the first GL program also
+  pays SwiftShader's start-up), the projection program link (~720 ms) and the first software-GL draw. The JS part (tile upload,
+  program creation) is under 90 ms per task. `KHR_parallel_shader_compile` is missing, so three links synchronously, and a single
+  link can't be split. This is why the item is not met; O9's time-sliced uploads and a cheaper projection shader are the levers.
+  `test-results/perf-load.json` (written by `O10-load.spec.js`) lists every load long task and the phase marks (`o10:*`).
+- **Bundle:** entry chunk 631,904 → 627,998 B (−3.9 KB); the BVH worker script is a separate 138,471 B classic script that only
+  the worker loads, and the `touchSetup` chunk is 5,675 B. Named three imports gain nothing: the namespace is only used with
+  static member access, and the bundle already has no geometry / animation classes.
 
 ### O11 — Ship
 
