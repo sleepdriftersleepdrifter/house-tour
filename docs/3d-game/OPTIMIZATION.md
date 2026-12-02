@@ -154,7 +154,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 |----|------|------------|--------|
 | O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | done |
 | O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | done |
-| O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | todo |
+| O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | done |
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
@@ -262,6 +262,14 @@ programs; 24.5 MB in 250 requests before `ready`; 121 long tasks over the 20 s w
   (cleanup never closes a route).
 - The wall check from P2.2(a) holds on the SDF: a known wall is still ≤ 0.3 m from a cell with SDF < r.
 - Reproducible output and review PNGs, linked in the PR.
+
+**Result (done):** walkmap format v2 adds an `sdf` int16 mm section per layer and the STAIRS / LEDGE / CARVED flags; a
+staircase is on both layers (same span, same height), so a walker switches layer on STAIRS cells by `floorIndexAt(feet)`.
+163/163 sweeps walkable with SDF ≥ r + 5 cm (min 312 mm, sweep 122's ~54° stair included). 437/437 raw-connected
+same-floor neighbour pairs (< 8 m) stay connected; 363 are connected with SDF ≥ r all the way (raw map: 127). Wall stops on
+the SDF: 0.28–0.29 m. Extra rules found along the way (in the tool header): mesh seams and pinholes are filled, sloped
+non-stair surfaces rising > `stepM` are piles (not walkable unless a raw-connected neighbour pair needs one), and the 249
+raw layer conflicts are resolved by tripod disc → STAIRS → lowest. Build ≈ 5 s.
 
 ### O4 — Runtime walker
 

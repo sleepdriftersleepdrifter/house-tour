@@ -55,13 +55,14 @@ test('O2 header matches the data', () => {
       if (f[c] & FLAGS.FLOOR) floor++;
       if (f[c] & FLAGS.BLOCKED) blocked++;
       if (f[c] & FLAGS.WALKABLE) walkable++;
-      // height valid iff FLOOR; WALKABLE implies FLOOR and not BLOCKED; walkable heights are in this layer's band
+      // height valid iff FLOOR; WALKABLE implies FLOOR and not BLOCKED; heights are in this layer's band, except STAIRS
+      // (since O3 a staircase is on both layers)
       if (((f[c] & FLAGS.FLOOR) !== 0) !== (h[c] !== NO_HEIGHT)) bad++;
       if ((f[c] & FLAGS.WALKABLE) && (!(f[c] & FLAGS.FLOOR) || (f[c] & FLAGS.BLOCKED))) bad++;
-      if ((f[c] & FLAGS.FLOOR) && floorIndexAt(h[c] / 1000) !== l) bad++;
+      if ((f[c] & FLAGS.FLOOR) && !(f[c] & FLAGS.STAIRS) && floorIndexAt(h[c] / 1000) !== l) bad++;
     }
     expect(bad).toBe(0);
-    expect({ floor, blocked, walkable }).toEqual(header.stats.perLayer[l]);
+    expect(header.stats.perLayer[l]).toMatchObject({ floor, blocked, walkable });
     expect(walkable).toBeGreaterThan(0);
   }
 });
