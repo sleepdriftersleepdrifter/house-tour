@@ -32,6 +32,8 @@ old `/play/` links and installs to the root.
   render checks). Untagged and `@mobile` tests run on every project that matches. Tag a wall-clock latency test `@serial`: it runs
   only in the `desktop-serial` project, after all other projects, so nothing competes for the CPU while it times.
   (`check:quick` passes `--no-deps`, so it runs just the matching tests.)
+  On desktop, the production-build specs (P5.3, P5.5) run in the `desktop-prod` project, one at a time: two
+  full-size software-GL pages at once hang on the 4-core CI runner.
 - Phones get the Low quality preset (≤ 75 MB of textures). Never make a 2k tile request on Low.
 - The service worker is production-only and must never precache the panorama tiles. Cache them at
   runtime with an entry cap.
