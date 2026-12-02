@@ -1,0 +1,395 @@
+# 8800 Blue Lick — Optimization Plan (Phase 6+)
+
+> **Goal:** walking never gets you stuck, and the game feels smooth everywhere: 60 fps on a mid-range
+> phone at Low, no hitches when you turn or walk into a new room, and a fast first frame.
+>
+> The build plan ([PLAN.md](PLAN.md)) is finished: M1–M3 have shipped. This plan follows on from it. Every task has
+> a **Done when** check that a machine can verify, and starts from the numbers measured below.
+
+---
+
+## Contents
+
+1. [Baseline (measured 2026-12-02)](#1-baseline-measured-2026-12-02)
+2. [Why you get stuck](#2-why-you-get-stuck)
+3. [Approach](#3-approach)
+4. [Status board](#4-status-board)
+5. [Tasks](#5-tasks)
+6. [Decisions for the human](#6-decisions-for-the-human)
+7. [Risks and fallbacks](#7-risks-and-fallbacks)
+
+---
+
+## 1. Baseline (measured 2026-12-02)
+
+These were measured in node against `game/public/data/house.gltf` and `sweeps.json`, using the real `createBody` from
+`game/src/player/collision.js` at 60 Hz. Task O1 turns these probes into committed scripts so the numbers can be rerun.
+
+### Collision
+
+| Metric | Value |
+|--------|-------|
+| Same-floor neighbour sweeps < 8 m apart, walked straight at the target (both directions) | **922 walks** |
+| …blocked before arriving (2.5× the walk time + 1 s) | **202 (22 %)** |
+| …of those, ending with the feet **> 10 cm above the floor they started on** (climbed onto scanned clutter or furniture, then wedged) | **115 (57 % of blocked)** |
+| …fully trapped (can't move 0.5 m in **any** of 16 directions in 1 s) | **3** |
+| …can move in only 1–3 of 16 directions | 4 |
+| Sweep standing spots where the capsule already **overlaps the mesh** by 2–20 cm (places where the camera tripod physically stood) | **34 / 163** |
+| Distinct stuck spots (blocked endpoints, clustered within 0.6 m) | 73. The worst ones are (5.33, 0.31, 3.44) ×12, (−0.09, 3.30, 3.42) ×9 and (−9.21, 1.21, 2.08) ×8 |
+| `body.step` cost per 60 Hz frame (node, this container) | **0.20 ms avg, 12 ms worst** |
+
+Mesh connectivity: one component of 115,171 triangles plus 27 small ones (274 triangles in total). **Floating debris
+isn't the problem**: the trouble is clutter and noise that's attached to the floors and walls.
+
+### Rendering and loading
+
+| Metric | Value |
+|--------|-------|
+| Draw calls if everything is in view | **352**: 13 atlas materials × 3 m cells (`render/chunks.js`). The median chunk has 189 triangles, and **116 chunks have < 100 triangles** |
+| Opaque draw order | three.js sorts by `material.id` **before** depth (`painterSortStable`). With 13 projection materials, the house is only drawn front to back *within* each atlas, so early-Z rejection mostly doesn't happen |
+| Projection fragment cost | Up to 4 slots × (pano cube + depth cube) samples, `DoubleSide`, MSAA on, DPR up to 2 |
+| Per-frame CPU | Sweep selector at 10 Hz: about 20 candidates × 1 BVH ray each. A new sweep renders a 6-face depth cube of the whole house in one frame |
+| `house.bin` | **6.6 MB** raw: float32 positions, normals and UVs plus uint32 indices. Normals aren't used at runtime (`MeshBasicMaterial`, and the projection shader derives its normal from `dFdx`/`dFdy`) |
+| Load order | `init()` awaits `initTiles()` (sweeps + calibration JSON) **before** it starts fetching the house. Chunking runs on the main thread at load |
+| JS bundle | 716 KB (`assets/index-*.js`) |
+| Perf tests | **None.** No test covers frame time, draw calls or load time |
+
+---
+
+## 2. Why you get stuck
+
+1. **Collision uses the raw scan mesh.** Sofas, beds, piles of stuff, ragged door frames and floor bumps are all solid
+   triangles to the capsule.
+2. **Step-up is 0.3 m**, so the player can climb onto low furniture and clutter (57 % of blocked walks end above the
+   floor). Up there, the 1.5 m capsule catches on shelves, walls and other junk.
+3. **Push-out is per triangle and order-dependent** (`resolve()`: 5 sequential iterations). In concave corners formed
+   by noisy geometry, the pushes fight each other and the capsule wedges or jitters.
+4. **The scan intrudes into known free space**: 34 tripod spots overlap the mesh, and doorways narrowed by noise are
+   tight for a 0.25 m radius.
+
+Tweaking the capsule won't fix this, because the input geometry is the problem. The fix is a **separate,
+cleaned collision model built offline**.
+
+---
+
+## 3. Approach
+
+### 3.1 Walkmap: a cleaned 2.5D collision model (replaces the capsule-vs-mesh body)
+
+A new tool, `tools/build-walkmap.mjs`, turns the mesh into a **layered height field**, like a small Recast
+written by hand. We don't use the WASM library: the house is small, a hand-written version stays deterministic, and it
+adds no dependency.
+
+```mermaid
+flowchart LR
+  M[house.gltf + BVH] --> V[Sample on a 5 cm grid:<br/>down-rays → floor spans per layer<br/>body band → obstacle occupancy]
+  S[sweeps.json:<br/>tripod spots + neighbour lines<br/>= known free space] --> C
+  V --> C[Clean:<br/>drop clutter below the band, remove specks,<br/>carve tripod discs, keep doorways ≥ min width,<br/>tag stairs]
+  C --> F[Flood fill from the sweeps<br/>→ reachable cells only]
+  F --> D[Signed distance field<br/>per layer, smoothed]
+  D --> O[game/public/data/walkmap.bin<br/>int16 heights + int16 SDF + flags]
+```
+
+- **Floor spans:** for each cell, every walkable surface (normal close to up), so the stairs and the upper floor can
+  overlap the ground floor. A span belongs to a layer, and the stairs connect the layers.
+- **Obstacles:** a cell is blocked if geometry fills the **body band**, from `walk.clearM` (above clutter) up to head
+  height, beyond a coverage threshold. Small clutter below the band doesn't block. Nothing is ever climbable except
+  spans tagged as stairs or real steps (Δh ≤ `walk.stepM` between neighbouring walkable cells).
+- **Known free space:** a disc around every aligned tripod spot is forced free. Neighbour-sweep lines that already
+  run through walkable cells are kept open at the player's width.
+- **SDF:** per-layer distance to the nearest blocked or unwalkable cell, smoothed so the walls feel like rounded
+  surfaces with no corners to wedge in.
+- **Reproducible:** integer grid maths, fixed traversal order and integer outputs (heights in mm, SDF in mm), so a
+  rerun gives byte-identical output (CLAUDE.md rule).
+
+**Runtime walker** (`game/src/player/walker.js`): the player is a circle of radius `r` on the current layer.
+- Move: sample the SDF bilinearly at the target. If it's less than `r`, push out along the SDF gradient, then slide
+  (project the remaining motion onto the tangent). That takes 2 iterations and costs O(1). There are no triangle loops
+  and nothing depends on order.
+- Height: the feet follow the layer's height field, smoothed over the footprint, so stair noses feel like a ramp.
+  Gravity applies only where the walkmap says there is a drop.
+- Layer switch: in stair cells, take the layer whose height is closest to the feet.
+- Unstuck guarantee: if the circle ever starts inside the SDF (teleport, respawn, settings change), it moves to
+  the nearest free cell along the gradient. **There's no state in which no direction moves you.**
+- The BVH stays, but only for rays (sweep line of sight, depth cubes). The capsule body is kept as a fallback
+  behind `CONFIG.walk.engine = 'capsule' | 'walkmap'` until O5 deletes it.
+
+### 3.2 Rendering
+
+1. **One material, fewer and bigger draws.** Pack the 13 atlases into one texture *array* (a layer per atlas) with a
+   per-vertex layer index. Then a single projection material and a single meshtex material draw every chunk, and
+   chunks merge across atlases, giving about 40–60 draws instead of 352. With one `material.id`, three.js sorts the
+   chunks front to back, so early-Z works.
+2. **Depth pre-pass** for the projection mode: a depth-only pass first, then the projection shader with `depthFunc
+   EQUAL`, so each pixel runs the expensive 4-slot shader once.
+3. **Precomputed visibility (PVS)** from the walkmap: for each 1 m walk cell, which chunks can be seen, and which
+   sweeps have a clear line of sight. Frustum ∩ PVS culling, and the selector gets its candidates with no runtime rays.
+   This house is a maze, so culling should remove most of it.
+4. **Frame pacing:** time-sliced depth cubes (one face per frame) and texture uploads within a per-frame budget, plus
+   adaptive render scale (DPR steps by measured frame time) and per-preset MSAA/DPR caps.
+
+### 3.3 Loading
+
+- Pre-chunk offline. Quantize positions (int16 per chunk) and UVs (uint16), drop normals, use uint16 indices per
+  chunk. Target: `house.bin` ≤ 2.5 MB raw.
+- Fetch the house, sweeps and walkmap in parallel. Build the BVH in a worker (or ship it serialized if that measures
+  smaller than rebuilding).
+
+### 3.4 How we measure (CI is software GL)
+
+Absolute fps from SwiftShader means nothing, so CI asserts **deterministic proxies**: draw calls, triangles
+submitted, programs, shaded-fragment counts (an overdraw counting pass into a float target), bytes fetched before
+`ready`, main-thread long tasks during a scripted walk, and collision metrics in node. Wall-clock numbers from software
+GL are reported but never gated, except existing `@serial` latency tests. A real-GPU benchmark
+(`npm run bench`, Chrome with hardware GL) is for humans and is optional.
+
+---
+
+## 4. Status board
+
+Status: `todo` · `done` · `blocked (reason)`. **Next task** = the first `todo` row whose dependencies are `done`.
+There are two independent tracks after O1: **collision (O2–O5)** and **rendering (O6–O9)**. They can run in parallel.
+
+| ID | Task | Depends on | Status |
+|----|------|------------|--------|
+| O1 | Baseline: walk probe + render/load metrics as committed, rerunnable checks | — | todo |
+| O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | todo |
+| O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | todo |
+| O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
+| O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
+| O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | todo |
+| O7 | Depth pre-pass + overdraw metric | O6 | todo |
+| O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
+| O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | todo |
+| O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
+
+```mermaid
+flowchart LR
+  O1[O1 Baseline] --> O2[O2 Walkmap builder]
+  O2 --> O3[O3 Cleanup + SDF]
+  O3 --> O4[O4 Walker]
+  O4 --> O5[O5 Switch + delete capsule]
+  O1 --> O6[O6 One material + quantize]
+  O6 --> O7[O7 Depth pre-pass]
+  O7 --> O9[O9 Frame pacing]
+  O3 --> O8[O8 PVS]
+  O6 --> O8
+  O6 --> O10[O10 Load path]
+  O5 --> O11[O11 Ship]
+  O8 --> O11
+  O9 --> O11
+  O10 --> O11
+  classDef col fill:#dff5e1,stroke:#2e7d32;
+  classDef ren fill:#e3f0ff,stroke:#1565c0;
+  class O2,O3,O4,O5 col;
+  class O6,O7,O8,O9 ren;
+```
+
+---
+
+## 5. Tasks
+
+General rules for every task: tunables go in `game/src/config.js` (new `walk` and `perf` sections). New thresholds go
+in `game/test/thresholds.json` under the task id (they may only be tightened). Generated files are byte-reproducible.
+Anything touching input or layout passes e2e on `desktop` and `mobile`.
+
+### O1 — Baseline as committed checks
+
+**Steps**
+1. `tools/probe-walk.mjs`: the 922-walk probe from §1 (straight walks between same-floor neighbours < 8 m), plus the
+   trap test (at every blocked endpoint, 16 directions × 1 s), the "raised above floor" count, tripod-spot
+   overlap and `step` timing. Writes `tools/out/walk-report.json` and prints a one-line summary. It takes the engine
+   as an argument (`--engine capsule|walkmap`), so O4/O5 can reuse it.
+2. A `random-trap` mode: 2,000 seeded random floor positions (a down-ray hit within 3 m of a random aligned sweep, same floor) × 16 pushes. Counts trapped
+   states and states with the feet > 5 cm above the local floor.
+3. `game/test/e2e/O1-perf.spec.js` (`@desktop`): at 3 fixed poses (sweep 0, an upstairs sweep, the stair landing)
+   in `mode=projection`, records `renderer.info.render.calls`, `.triangles`, `info.programs.length` and texture
+   count. Over a scripted 20 s walk it records PerformanceObserver long tasks (> 50 ms) and the bytes fetched before
+   `ready` (Resource Timing). Writes `test-results/perf.json`.
+4. Commit the baseline numbers in `thresholds.json` as `"O1": { … }` **report-only** values (later tasks tighten
+   them into gates).
+
+**Done when**
+- Rerunning the probe gives the §1 numbers ± 1 (it's deterministic).
+- `perf.json` is produced in CI and the draw-call baseline is ≈ 352 or less in view, recorded per pose.
+
+### O2 — Walkmap builder (raw)
+
+**Steps**
+1. `tools/build-walkmap.mjs` → `game/public/data/walkmap.bin` + `walkmap.json` (header: origin, cell size, layer
+   count, dimensions, byte offsets). Cell = `walk.cellM` (default 0.05 m).
+2. Per cell: down-rays from above each floor (and from just under each walkable span) to collect walkable spans
+   (normal·up ≥ cos `maxSlopeDeg`), assigned to layers by height. Body-band occupancy from horizontal and vertical
+   sample rays or a BVH box test per cell column.
+3. Flood fill from all aligned sweeps' floor positions across walkable, unblocked neighbours with |Δh| ≤ `walk.stepM`.
+   Unreached cells are marked unwalkable.
+4. A review image `tools/out/walkmap-L<k>.png` per layer (walkable / blocked / stairs / unreached, with the sweeps drawn
+   on top). It's for humans and isn't committed.
+5. Unit tests: reproducibility (two runs give an identical SHA-256), the header matches the data, and every aligned sweep's
+   floor position lands on a walkable cell of the right layer.
+
+**Done when**
+- The output is byte-identical across runs. Build time < 60 s in node.
+- ≥ 160 / 163 sweep floor positions are walkable before cleanup (the rest are listed in the PR).
+
+### O3 — Walkmap cleanup + SDF
+
+**Steps**
+1. **Clutter band:** occupancy only counts geometry between `walk.clearM` (start: 0.35 m) and head height
+   (`walk.headM`, 1.8 m). Sweep the value and report its effect on the probe.
+2. **Specks:** blocked islands < `walk.minBlockCells` become free, and free holes < `walk.minHoleCells` become blocked.
+3. **Tripod carving:** a disc of `walk.tripodFreeM` (0.35 m) around every aligned sweep is forced free on its
+   layer.
+4. **Doorways:** where two neighbour sweeps' straight line crosses only walkable cells in the raw map, a corridor of
+   width 2·(r + 2 cm) along that line is kept free (this only removes noise that narrowed an opening that's really
+   there).
+5. **Stairs:** cells whose spans step by more than 5 cm in a consistent direction between two layers are tagged
+   `STAIRS`. Only stairs (and real level changes ≤ `walk.stepM` = 0.2 m) are climbable.
+6. **SDF:** per layer, two-pass exact Euclidean distance transform (integer, so it's deterministic). Light
+   smoothing. Stored as int16 mm, clamped at 2 m.
+
+**Done when**
+- 163 / 163 sweep floor positions are walkable with SDF ≥ r + 5 cm.
+- In the raw map, every pair of same-floor neighbours < 8 m apart that's connected is connected after cleanup
+  (cleanup never closes a route).
+- The wall check from P2.2(a) holds on the SDF: a known wall is still ≤ 0.3 m from a cell with SDF < r.
+- Reproducible output and review PNGs, linked in the PR.
+
+### O4 — Runtime walker
+
+**Steps**
+1. `game/src/player/walker.js` with the same interface as `createBody` (`feet`, `vy`, `onGround`, `step`, `set`,
+   `floorIndex`), so `controller.js` doesn't change apart from choosing the engine (`CONFIG.walk.engine`).
+2. Movement: SDF push-out + tangent slide (≤ 2 iterations), stairs via the height field (smoothed over the
+   footprint), gravity only over real drops, and layer switching on stairs. Feet below the height field snap up.
+3. Load `walkmap.bin` in `main.js` in parallel with the house. The BVH is still built for rays.
+4. Unit tests: the existing P2.2 suite (walls, idle drift, stairs 16→19) passes on the walker, and the probe runs with
+   `--engine walkmap`.
+
+**Done when** (all with `--engine walkmap`)
+- Neighbour walks: **blocked ≤ 5 %** (baseline 22 %), **raised > 10 cm = 0** (baseline 115), **trapped = 0**
+  (baseline 3).
+- `random-trap`: 0 trapped, 0 raised.
+- Stair path 16→19 passes the P2.2 thresholds. Wall stop distance stays within P2.2's 0.2–0.3 m.
+- `step` ≤ **0.03 ms avg, ≤ 1 ms worst** (baseline 0.20 / 12).
+- e2e P2.2/P2.3/P2.4 pass on `desktop` and `mobile` with `walk.engine = 'walkmap'`.
+
+### O5 — Switch over
+
+**Steps**
+1. Default `walk.engine = 'walkmap'`. Respawn, fall guard and spawn use the walkmap (nearest walkable cell, not the
+   nearest sweep's floor).
+2. Delete `createBody`'s capsule code and its tests, and replace them with walker tests. `buildCollisionGeometry` stays
+   for the BVH.
+3. Tighten the O1 report values into gates in `thresholds.json` (blocked rate, trapped, raised, step time).
+
+**Done when**
+- The full `npm run check` passes. The probe numbers in CI match O4's.
+- There's no remaining import of the capsule body.
+
+### O6 — One material, offline chunks, smaller `house.bin`
+
+**Steps**
+1. The tools build the **atlas texture array** source list and **pre-chunk** the mesh (cells across all atlases,
+   `render.chunkM` retuned, with a minimum triangle count per chunk by merging neighbours). Output a quantized
+   `house.bin` with no normals: int16 positions per chunk (offset + scale), uint16 UVs, a uint8 atlas layer per vertex
+   and uint16 indices per chunk.
+2. The runtime assembles the 13 atlases into one `DataArrayTexture` (or `CompressedArrayTexture` later) per preset
+   resolution. The meshtex material and the projection material each become **one** material, and the projection
+   shader samples `meshMap` by layer.
+3. Delete the runtime `chunkMesh` pass (the chunks arrive ready).
+4. The glTF stays loadable by the existing tests, or the tests switch to a small `_house.js` reader for the new
+   format, with P1.2's mesh sanity thresholds unchanged.
+
+**Done when**
+- Draw calls at the 3 O1 poses are **≤ 25 % of baseline**. `info.programs` doesn't grow.
+- `house.bin` ≤ **2.5 MB** raw.
+- P4.x pixel/SSIM tests pass unchanged (the image is the same).
+- Reproducible output.
+
+### O7 — Depth pre-pass + overdraw metric
+
+**Steps**
+1. Debug-only overdraw counter: render with a shader that adds 1 per shaded fragment into a float target, then read it
+   back to get the **shaded fragments / pixels** for the main pass. Deterministic in SwiftShader.
+2. Projection mode: a depth-only pass over the same chunks (cheap shader), then the projection pass with `depthFunc:
+   EqualDepth` and depth writes off. Toggle: `CONFIG.perf.depthPrepass` (on for all presets unless measured worse).
+
+**Done when**
+- The main-pass overdraw factor at the O1 poses is **≤ 1.05** (it's reported before and after).
+- P4.x image tests pass unchanged (no z-fighting from `EQUAL`: both passes use the same vertex shader).
+
+### O8 — Precomputed visibility
+
+**Steps**
+1. Offline, per 1 m walk cell (walkmap layers): which chunks are visible (rays from the eye height in the cell to
+   chunk sample points, conservatively dilated by one cell) and which sweeps have line of sight. Output
+   `game/public/data/pvs.bin` (bitsets, reproducible).
+2. Runtime: the visible set = frustum ∩ PVS of the player's cell. The selector takes its candidates and LOS from the
+   PVS (no `raycastFirst` per tick), with the existing score and hysteresis unchanged.
+3. Depth cubes render only the PVS of the sweep's own cell.
+
+**Done when**
+- Draw calls and triangles at the O1 poses are reported, and the triangles submitted drop **≥ 50 %** vs O6.
+- No popping: a scripted walk at 5 cm steps along the O1 path compares the image with and without PVS. Every frame
+  must have SSIM ≥ 0.995 against frustum-only (the PVS is conservative).
+- P4.2 selector tests pass, and the selector does 0 BVH rays per tick.
+
+### O9 — Frame pacing
+
+**Steps**
+1. Depth cubes: one face per frame (the slot fades in once all 6 are done). Tile/atlas uploads go through a per-frame
+   byte budget (`perf.uploadBytesPerFrame`).
+2. Adaptive render scale: an EMA of frame time. Step DPR down (to `perf.minScale`) when it's over budget for 1 s, and
+   back up after 3 s under. It's bounded per preset (`perf.maxDpr`: Low 1.5, Medium 2, High 2). MSAA is off on Low
+   (and replaced by nothing or FXAA if a test shows aliasing is objectionable; that's for the human to decide).
+3. Still render-on-demand: an idle view renders nothing (the existing behaviour stays tested).
+
+**Done when**
+- Scripted 20 s walk in `mode=projection` with new sweeps entering: **0 long tasks > 50 ms** after `ready` in the
+  `desktop-serial` project (`@serial`), and no single frame's main-thread work > `perf.frameBudgetMs`.
+- Idle for 5 s renders 0 frames.
+- P4.5's 2k-latency threshold doesn't regress.
+
+### O10 — Load path
+
+**Steps**
+1. `init()` fetches sweeps, calibration, house and walkmap concurrently. Building the BVH moves to a worker (or the BVH
+   is serialized offline if that measures smaller than rebuilding it).
+2. Check the bundle: named three imports where tree-shaking helps, and lazy-load debug and calibration code (some
+   already is).
+
+**Done when**
+- Bytes fetched before `ready` are **≤ 60 % of the O1 baseline**.
+- Main-thread long tasks during load: none > 200 ms (reported for the rest).
+- Bundle size is reported and doesn't grow.
+
+### O11 — Ship
+
+`cd game && npm run build`, commit the root build, and update PLAN.md §2 facts (mesh format, collision) and the
+README. Optional: a 5-minute real-device check (walk the whole ground floor on a phone and note any spot where the
+walk feels sticky). It doesn't block anything.
+
+---
+
+## 6. Decisions for the human
+
+1. **Does furniture block you?** The default in this plan: walls, banisters and anything that fills the body band
+   (≥ 0.35 m up to head height) block, so beds, sofas and tables are solid, but **nothing is climbable** and floor
+   clutter below 0.35 m is ignored. The alternative is that only walls and stairs are solid and you walk through all
+   furniture (set `walk.clearM` to about 1.2 m). Either way, nothing will get you stuck.
+2. **Antialiasing on Low** once MSAA is off (O9): none, or FXAA (a cheap pass, slightly soft).
+
+---
+
+## 7. Risks and fallbacks
+
+| Risk | Fallback |
+|------|----------|
+| 5 cm grid misses thin railings, or lets the player squeeze through banister gaps | Rasterize the band occupancy with a dilation of one cell. Add hand-placed blockers in `tools/walkmap-overrides.json` (reviewed, reproducible) |
+| Stair tagging is wrong on the scanned stairs | Seed stairs from sweeps 16–19 (the P2.2 stair path) and grow the region. Override file as above |
+| Doorway carving opens a hole through a real wall | Carve only along neighbour lines whose raw-map cells are all walkable (the scan already shows a gap). Review PNGs in the PR |
+| Texture arrays aren't available or are too big on some phones | Low keeps 512 px layers (13 × 1 MB, as today). WebGL2 is already required by the projection shader |
+| Depth pre-pass costs more than it saves on tile-based mobile GPUs | Toggle per preset (`perf.depthPrepass`). The front-to-back sort from O6 already gives most of the early-Z win |
+| PVS too coarse, so things pop at cell edges | Dilate visibility by one cell and sample more eye heights. The SSIM no-pop test in O8 catches it |
