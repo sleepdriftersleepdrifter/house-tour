@@ -31,8 +31,10 @@ export function createDepthPrepass({ renderer, scene, camera, meshtex, mainMater
   const active = (want = on) => want && mainMaterial() === projection;
 
   /** One frame. With the pre-pass active, `info` holds both passes and `info.render.frame` still counts one frame. */
+  let passes = 1;
   function render() {
-    if (!active()) { renderer.render(scene, camera); return; }
+    passes = active() ? 2 : 1;
+    if (passes === 1) { renderer.render(scene, camera); return; }
     const { overrideMaterial, background } = scene;
     scene.overrideMaterial = depthMaterial;
     renderer.render(scene, camera); // clears to the background, then depth only
@@ -122,5 +124,7 @@ export function createDepthPrepass({ renderer, scene, camera, meshtex, mainMater
     set enabled(v) { on = !!v; },
     /** True when the next frame runs the pre-pass (enabled and the projection material is the main material). */
     get active() { return active(); },
+    /** Passes over the house in the last frame (2 with the pre-pass): `info` calls/triangles are summed over them. */
+    get passes() { return passes; },
   };
 }

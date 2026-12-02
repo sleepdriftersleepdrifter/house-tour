@@ -65,7 +65,7 @@ addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
-const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; } }, dbg);
+const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, get passes() { return passes.prepass?.passes ?? 1; } }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting. The chunks arrive pre-built (O6, tools/build-house.mjs) and

@@ -54,6 +54,7 @@ export function installDebug(ctx, dbg) {
       frame: renderer.info.render.frame,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
+      passes: ctx.passes ?? 1, // O7: house passes in the last frame (depth pre-pass + main = 2); calls/triangles sum them
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,
       geometries: renderer.info.memory.geometries,
