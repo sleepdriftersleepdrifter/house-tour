@@ -66,6 +66,9 @@ export const CONFIG = {
   // per floor, split at player.floorHeights), across all atlases (one material); a cell with fewer than chunkMinTris
   // triangles is merged into the same-floor cell that keeps the merged bounding box smallest. Rerun the tool after a change.
   render: { chunkM: 7, chunkMinTris: 3000 },
+  // Performance (O7+). depthPrepass: in mode=projection, draw the house depth-only first, then the projection pass with
+  // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
+  perf: { depthPrepass: true },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {

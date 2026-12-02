@@ -158,7 +158,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | todo |
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
-| O7 | Depth pre-pass + overdraw metric | O6 | todo |
+| O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | todo |
@@ -339,6 +339,16 @@ still returns merged world-space float32 positions + uint32 index). Draw calls 8
 **Done when**
 - The main-pass overdraw factor at the O1 poses is **≤ 1.05** (it's reported before and after).
 - P4.x image tests pass unchanged (no z-fighting from `EQUAL`: both passes use the same vertex shader).
+
+**Result (done):** `game/src/render/depthPrepass.js`, toggle `CONFIG.perf.depthPrepass` (on). `render()` draws the house
+depth-only (a material over the meshtex shaders, so it shares that program: programs stay 3), then the projection pass
+with `EqualDepth` and depth writes off. The projection material's depth state is switched only for that pass, so depth
+cubes and calibration renders are untouched. Two traps: a `Color` background forces a clear (depth too) even with
+`autoClear` off, so the main pass runs with the background suppressed; and `projection.vert.glsl` now declares
+`invariant gl_Position` so different programs over it give bit-identical depths. Overdraw counter:
+`__game.projection.overdraw({ prepass })` (debug only; shaded fragments / covered pixels, float target, blend ONE+ONE).
+At the O1 poses, overdraw 1.867 / 1.000 / 2.711 → 1.0001 / 1.000 / 1.000; draw calls 7 / 2 / 9 → 14 / 4 / 18 (depth +
+main pass); frames with and without the pre-pass are pixel-identical (`O7-prepass.spec.js`).
 
 ### O8 — Precomputed visibility
 
