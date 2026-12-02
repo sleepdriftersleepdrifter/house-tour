@@ -51,8 +51,16 @@ if (dbg.freeze) {
 }
 
 // The frame. initProjection swaps in the depth pre-pass (O7), which draws the house twice: depth-only, then EQUAL.
+// `frame` keeps the last game frame's counts: depth-cube and calibration renders overwrite renderer.info in between.
 const passes = { prepass: null };
-const render = () => (passes.prepass ? passes.prepass.render() : renderer.render(scene, camera));
+const frame = { calls: 0, triangles: 0, passes: 1 };
+const render = () => {
+  if (passes.prepass) passes.prepass.render();
+  else renderer.render(scene, camera);
+  frame.calls = renderer.info.render.calls;
+  frame.triangles = renderer.info.render.triangles;
+  frame.passes = passes.prepass?.passes ?? 1;
+};
 
 function resize() {
   const w = dbg.w || innerWidth, h = dbg.h || innerHeight;
@@ -65,7 +73,7 @@ addEventListener('resize', resize);
 
 // Tile loader (P3.2): created once the sweep manifest is in; the getter lets the debug hooks see it later.
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
-const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, get passes() { return passes.prepass?.passes ?? 1; } }, dbg);
+const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, frame }, dbg);
 resize();
 
 // Unlit baked mesh: the photos already contain the lighting. The chunks arrive pre-built (O6, tools/build-house.mjs) and
