@@ -112,14 +112,14 @@ async function tour(page, info, quality, expect2k) {
   return { ...res, reached, arrivals, twoK, ids };
 }
 
-test('P4.5 @serial 60 s tour: budget held, #1 sweep reaches 2k, textures disposed', async ({ page }, info) => {
+test('P4.5 @serial @slow 60 s tour: budget held, #1 sweep reaches 2k, textures disposed', async ({ page }, info) => {
   const r = await tour(page, info, 'high', true);
   expect(r.sampler.maxBytes).toBeLessThanOrEqual(r.sampler.budget);
   expect(r.reached.length, `2k reached on ${JSON.stringify(r.arrivals)}`).toBe(r.ids.length);
   expect(Math.max(...r.reached)).toBeLessThanOrEqual(T.upgradeMsMax);
 });
 
-test('P4.5 @mobile @portrait 60 s tour on Low: <= 75 MB, never a 2k request', async ({ page }, info) => {
+test('P4.5 @mobile @portrait @slow 60 s tour on Low: <= 75 MB, never a 2k request', async ({ page }, info) => {
   const r = await tour(page, info, 'low', false);
   expect(r.sampler.maxBytes).toBeLessThanOrEqual(T.lowBudgetMB * 1048576);
   expect(r.twoK).toEqual([]);

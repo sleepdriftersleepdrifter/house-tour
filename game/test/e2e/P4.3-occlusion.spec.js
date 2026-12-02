@@ -36,7 +36,7 @@ function doorways() {
 
 test.describe.configure({ timeout: 600000 });
 
-test('P4.3 @desktop occlusion removes far-room photos at doorways (SSIM vs meshtex)', async ({ page }, info) => {
+test('P4.3 @desktop @slow occlusion removes far-room photos at doorways (SSIM vs meshtex)', async ({ page }, info) => {
   const dir = `test-results/${info.project.name}`;
   const spots = doorways();
   expect(spots.length).toBe(T.positions);
