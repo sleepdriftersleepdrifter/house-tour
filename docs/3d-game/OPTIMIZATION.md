@@ -159,7 +159,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | done |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
-| O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
+| O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | blocked (P4.2 behind-wall test: precomputed line of sight can't match exact rays at doorway knife edges; see card) |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
@@ -403,6 +403,29 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - No popping: a scripted walk at 5 cm steps along the O1 path compares the image with and without PVS. Every frame
   must have SSIM ≥ 0.995 against frustum-only (the PVS is conservative).
 - P4.2 selector tests pass, and the selector does 0 BVH rays per tick.
+
+**Result (blocked on the P4.2 item; everything else is in):** `tools/build-pvs.mjs` → `data/pvs.json` + `pvs.bin`
+(format: `game/src/render/pvsFormat.js`, ≈ 405 KB, ≈ 2.5 min on 4 workers). Rows are *walk cells*: the connected walkable
+parts of each 1 m square per layer (a wall through a square splits it; the runtime recomputes the components from the
+walkmap, so no label map ships). Visibility is per **1 m cluster of triangles inside each chunk** (845 clusters; the
+runtime recomputes them from house.bin's integer grid), dilated by one cell along the walk graph. Runtime
+(`render/pvs.js`): frustum ∩ PVS per cluster; each chunk draws from a dynamic index holding only its visible clusters
+(rewritten only when that set changes), so draw calls never grow. Depth cubes cull to their sweep's cell (no frustum).
+`?pvs=0` / `__game.pvs.setEnabled(false)` = frustum only. The selector takes its candidates (nearest, 2-ring, active, plus
+the cell's PVS candidates) and its line of sight from the PVS: no BVH rays (unit-tested with a spy on every MeshBVH query).
+- **Triangles at the O1 poses** (both passes of the pre-pass), frustum only → frustum ∩ PVS: sweep0 118,596 → 53,836
+  (0.454), upstairs 40,484 → 4,340 (0.107), stairs 157,726 → 30,652 (0.194). Draw calls 14 / 4 / 18 → 14 / 2 / 6.
+- **Conservative:** from every sweep camera, 434 of 649,499 dense-ray hits (0.07 %) land in a cluster outside the row
+  (gate 0.1 %). No-popping walk: WALK_RESULT.
+- **Blocked: "P4.2 a sweep behind a wall is never ranked first".** Its eyes sit at 55 % between neighbouring sweeps, i.e.
+  mostly *in doorways*, and the truth is an exact BVH ray with a 5 cm margin. Per-cell line of sight can't match that
+  (a 1 m cell sees a sweep from one side of a jamb and not the other: 22/160 wrong, or the walk-pair test breaks if made
+  strict). The shipped design is a per-sweep **horizon table** (256 azimuths × 7 elevation bands, the minimum hit over each
+  bin, byte-encoded): it never reads a blocked sweep as clear, but marks some truly visible ones blocked when a jamb or a
+  surface is within a fraction of a degree / a few cm of the true ray: **10 / 160 cases fail**. Tried: 128–256 bins,
+  7–12 bands, 8/16-bit distances, minimum or centre ray: 1–10 failures each, never 0, up to ≈ 1 MB. The other 4 P4.2
+  tests pass. Options for the human: keep BVH rays for the selector's line of sight only (P4.2 passes; drops "0 rays"),
+  or accept knife edges in that test (loosening, so not done here).
 
 ### O9 — Frame pacing
 
