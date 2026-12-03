@@ -59,6 +59,7 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
     tex.format = THREE.RGBAFormat;
     tex.type = THREE.UnsignedByteType;
     tex.needsUpdate = true;
+    tex.source.dataReady = false; // allocate only: no (null) pixel upload per face
     renderer.initTexture(tex);
     tex.image = null; // drop the placeholders; the GPU storage stays
     tex.userData.bytes = cubeBytes(res);
