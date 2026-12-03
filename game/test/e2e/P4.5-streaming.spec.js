@@ -42,10 +42,12 @@ async function tour(page, info, quality, expect2k) {
   await page.goto(`/?mode=projection&quality=${quality}&w=160&h=120`);
   await page.evaluate(() => window.__game.ready);
   await page.waitForFunction(() => window.__game.projection);
-  // Non-sweep textures (mesh atlases, ...): what must remain after everything streamed is disposed.
+  await page.evaluate(() => window.__game.detail); // O9 allocates the detail atlas before `ready`; count after the swap
+  // Non-sweep textures (mesh atlases, ...): what must remain after everything streamed is disposed. Depth cubes still being
+  // rendered (O9: one face per frame) hold a target outside the depth LRU, so they are subtracted too.
   const baseline = await page.evaluate(() => {
-    const g = window.__game, s = g.stats();
-    return s.textures - s.entries - g.projection.depths.stats().entries;
+    const g = window.__game, s = g.stats(), d = g.projection.depths.stats();
+    return s.textures - s.entries - d.entries - d.queued;
   });
   await page.evaluate(() => {
     const g = window.__game, canvas = document.querySelector('canvas');

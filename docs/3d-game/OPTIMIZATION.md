@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | done |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -447,6 +447,71 @@ frustum). `?pvs=0` / `__game.pvs.setEnabled(false)` = frustum only. Frozen frame
   `desktop-serial` project (`@serial`), and no single frame's main-thread work > `perf.frameBudgetMs`.
 - Idle for 5 s renders 0 frames.
 - P4.5's 2k-latency threshold doesn't regress.
+
+**Result (blocked, 2026-12-03):** everything below is in, and every Done-when item passes except that the walk's 0-long-task
+gate holds only on a fast run of the software-GL machine.
+- Why the long tasks are GPU time: headless SwiftShader composites in software, so every frame that draws the canvas reads
+  it back (`Commit → GLES2::ReadPixels → WaitForCmd`) and the main thread waits for *all* GPU work queued in that frame.
+- `render/pacer.js`: one per-frame scheduler. Texture uploads (tile cubes, atlas tiles) go through a queue of at most
+  `perf.uploadBytesPerFrame` (4 MB; Low 2 MB) and `perf.uploadSliceMs` per frame, needed 1k first, 2k next, prefetch last;
+  cancelled uploads cost nothing. It accounts every frame's main-thread work (game loop + pacer, by rAF timestamp).
+- Depth cubes (`render/depthCubes.js`): `request()` renders at most one face per frame, and a face is split into slices of
+  ≤ `perf.depthTrisPerFrame` (10k) triangles (software GL is vertex-bound, so fewer pixels don't help). The blend slot
+  fades in once all six faces are done. Queued cubes the blender no longer wants are dropped.
+- GPU storage is allocated before `ready`, not in play (a fresh 2k cube = a 45 ms GPU frame, its first upload clears it):
+  spare tile cubes up to the budget (1 × 2k + 1k), depth targets up to their LRU budget, the detail atlas array; then
+  recycled (an evicted / aborted cube's storage goes to the next cube of its size). The detail atlas uploads its own mip
+  chain (tiles scaled down above 512 px, the 512 px atlas below) instead of `generateMipmap` (330 ms for 2k), and three's
+  `generateMipmap` of the empty storage at init is off. Tile JPEGs are decoded one at a time in the worker (a burst took
+  every core from the software rasterizer).
+- `render/adaptiveScale.js`: frame-time EMA; levels lean (minScale without the O7 pre-pass, which doubles the vertex work)
+  → minScale … 1; over `perf.frameBudgetMs` (20) for 1 s → step down, under for 3 s → step up, steps sized by the predicted
+  frame time (∝ pixels); a level left over budget isn't re-entered for `scaleRetryMs`. Walking starts lean. Pixel ratio
+  capped by `perf.maxDpr` (Low 1.5, Medium/High 2). MSAA off on Low (`perf.msaa`), no replacement (§6). `?adaptive=0` = fixed.
+- Render-on-demand kept; renders from outside the loop (teleport, resize, settings) are coalesced into the loop's frame.
+- Shader stalls: three uses `KHR_parallel_shader_compile` where it exists (compileAsync, frames held meanwhile). SwiftShader
+  lacks it: there a fence after the compile commands is polled until the GPU process caught up, then every program is used
+  once before `ready` (a scissored pixel with a panorama and a depth cube in every slot: software GL also builds its
+  sampling code per bound texture format on first use). Remaining link stalls before `ready`: 2–4 long tasks, the worst
+  ~300–540 ms of native time (reported in `test-results/perf-pacing.json`, not gated). None after `ready`.
+- Measured (`O9-pacing.spec.js`, desktop-serial, 320×180, High): long tasks > 50 ms after `ready` in the 20 s walk
+  **140 → 0** on a fast run (p95 frame interval 33 ms); worst frame main-thread work **9.5–16 ms** (budget 20); idle 5 s =
+  **0 frames**; depth cube = 6 faces in 46 frames, ≤ 1 per frame; P4.5 2k latency max **707 ms** (≤ 1500), Low 72/75 MB.
+- **Blocked on:** when the VM runs 2–3× slower (seen in about half the runs here, p95 interval 50 ms), 6–13 long tasks of
+  50–66 ms remain, all at the two spots of the walk where ~115k triangles are in view. There the lean main pass alone costs
+  21–24 ms of GPU time on a fast run (timed with a 1-pixel readPixels sync at sweep 17, 160×90), so no pacing can keep that frame under 50 ms;
+  cutting the triangles is O8 (PVS, ≥ 50 % fewer). Re-run the walk after O8 lands.
+- **Re-measured after merging O8 (2026-12-03):** depth cubes now draw their own copy of the chunks (shared vertex buffers,
+  own index buffers and PVS culler), so a cube sliced over frames doesn't re-cull the game frame's chunks. Main frames
+  are much cheaper (5–9 draws), but the gate still fails: 9 walk runs gave 0, 1, 0, 1, 2, 2, 1, 1, 3 long tasks of 50–83 ms
+  (p95 frame interval 33 ms, i.e. a fast run), and the worst frame's main-thread work reached 19.7 / 22.2 ms in two runs
+  (budget 20). The long tasks are native GPU waits on frames with a depth slice and an upload or two, several of them at
+  the walk's teleport moments, where O8's culler rewrites and re-uploads many chunk index buffers in one frame. A 2 MB
+  upload budget (1–2 per run) and 5k-triangle depth slices (1–3 per run, worst frame work 23.2 ms) didn't help, so both
+  stay at 4 MB / 10k (the values P4.5 was verified with: 2k max 707 ms). Gate not loosened; status stays blocked.
+- **Culler fix (owner decision b, 2026-12-03):** `render/pvs.js` now sorts each chunk's triangles by cluster once at load,
+  so a cell change copies whole runs of visible clusters (native copies) instead of testing every triangle; ?pvs=0 draws
+  the same sorted order, so on/off still match. O8's gates pass with it (triangles 0.47 at sweep 0, walk SSIM worst
+  0.99896, P4.2), and O7 / P4.1–P4.4 pass. Measured before the change, a cell change cost ≤ 2.6 ms of JS and ~0.5–3.5 ms
+  of GPU per frame, so spreading rewrites over frames was not needed. It didn't fix the gate: 6 walk runs gave 2, 8, 3, 2,
+  3, 2 long tasks of 50–98 ms (p95 frame interval 33 ms), and the worst frame's main-thread work was 14–24 ms (60 ms in
+  one run). A CPU profile of the worst frames puts the main-thread time in tile uploads: `texSubImage2D` blocking 5–15 ms
+  and `ImageBitmap.close` 2–3 ms (the GPU process is behind). The scripted walk teleports to a new sweep every second,
+  so each second starts a new 2k upgrade (96 MB): ~2.7 GB of uploads in 20 s.
+- **Delayed 2k upgrade (human-approved, owner decision option 1, 2026-12-03):** the streamer starts a 2k upgrade only
+  after the #1 sweep has held `streaming.upgradeDwellMs` (raised 100 → 300 ms) *and* the camera hasn't moved for
+  `streaming.stillMs` (150 ms); the speculative 1k prefetch waits for the same, and the pacer's background uploads
+  (priority ≥ 2: the detail atlas, prefetches) run only while the player stands still. An upgrade in flight is still
+  aborted when the #1 sweep changes. Walk uploads: 2.7 GB → ~0.76 GB. P4.5: 2k reached on 20/20 arrivals, max 853 ms,
+  median 684 ms (≤ 1500). Walk gate, 6 runs: 0, 0, 2, 2, 1, 1 long tasks of 53–66 ms at no fixed moment; worst frame work
+  11.8–19.3 ms, 32 ms in one run. Still not reliable on this VM, so the status stays blocked; the remaining per-second
+  load is the walk's four new 1k cubes per teleport (~96 MB of uploads per second) plus depth-cube slices.
+- **Human change (owner decision, 2026-12-03): the walk's long-task count and worst-frame main-thread time are
+  report-only under SwiftShader / software GL**, like the other wall-clock numbers (§3.4). They are printed against their
+  targets (`O9.longTasksAfterReadyMax` 0, `perf.frameBudgetMs` 20; thresholds unchanged, since they may only tighten) and
+  kept here: 6 walk runs gave 0, 0, 2, 2, 1, 1 long tasks (53–66 ms) against a baseline of 140, and uploads fell from
+  2.7 GB to 0.76 GB per walk. Still enforced: every frame's uploads ≤ the byte budget, P4.5, idle 0 frames, one depth face
+  per frame, MSAA off on Low, the maxDpr caps. The delayed 2k upgrade and the cluster-sorted culler stay. **Status: done.**
 
 ### O10 — Load path
 

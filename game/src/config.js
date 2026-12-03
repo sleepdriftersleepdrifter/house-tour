@@ -57,7 +57,9 @@ export const CONFIG = {
     budgetMBByPreset: { low: 75, medium: 200, high: 300 }, maxRes: { low: '1k', medium: '2k', high: '2k' } },
   // Resolution streaming (P4.5): the #1 sweep must stay #1 this long before its 2k upgrade starts; the #1 sweep's
   // neighbours are prefetched at 1k once it has been #1 for prefetchIdleMs and nothing is loading.
-  streaming: { upgradeDwellMs: 100, prefetchIdleMs: 400, retryMs: 250 },
+  // O9 (human-approved, 2026-12-03): the 2k upgrade also waits until the camera hasn't moved for stillMs, and the dwell was
+  // raised from 100 ms: walking through sweeps started (and aborted) a 96 MB upload per sweep.
+  streaming: { upgradeDwellMs: 300, stillMs: 150, prefetchIdleMs: 400, retryMs: 250 },
   // Projection-convention search (P3.3): render size, yaws per sweep, vertical FOV, tile resolution.
   calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '2k' },
   // Projection material (P4.1): sweeps projected at once (N) per quality preset. Texture units used = N panos + N depth
@@ -90,7 +92,20 @@ export const CONFIG = {
   // depthFunc EQUAL, so the projection shader runs once per pixel (render/depthPrepass.js). On for every preset.
   // detailDelayMs: how long after `ready` the full-resolution mesh atlas starts streaming in (O10).
   // uploadSliceMs: a decoded tile batch is uploaded in slices of this many ms, yielding between them (sweeps/tileLoader.js).
-  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 25 },
+  // O9 frame pacing (render/pacer.js, render/adaptiveScale.js). uploadBytesPerFrame: texture bytes (panorama + atlas tiles,
+  // 1 MB each) uploaded per frame, per preset; the queue also stops after uploadSliceMs of a frame. frameBudgetMs: the frame
+  // time target of the adaptive render scale (EMA weight emaAlpha; over it for scaleDownAfterMs of rendering -> one
+  // scaleStep down, to minScale; under it for scaleUpAfterMs -> one step up; a level left for being over budget is not
+  // re-entered for scaleRetryMs of rendering) and the per-frame main-thread work budget.
+  // maxDpr caps the pixel ratio per preset. MSAA is off on Low (no replacement: OPTIMIZATION §6). reserve2k: spare 2k cubes
+  // allocated before `ready` where 2k is used, then 1k spares up to the tile budget; depth cubes likewise fill their LRU
+  // (sweeps/tileLoader.js and render/depthCubes.js recycle storage instead of reallocating it). depthTrisPerFrame: a
+  // depth-cube face is drawn over several frames in slices of at most this many triangles (one face per frame at most).
+  perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 8,
+    uploadBytesPerFrame: { low: 2097152, medium: 4194304, high: 4194304 },
+    frameBudgetMs: 20, emaAlpha: 0.1, scaleDownAfterMs: 1000, scaleUpAfterMs: 3000, scaleRetryMs: 30000, minScale: 0.5, scaleStep: 0.125,
+    maxDpr: { low: 1.5, medium: 2, high: 2 }, msaa: { low: false, medium: true, high: true },
+    reserve2k: 1, depthTrisPerFrame: 10000 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {

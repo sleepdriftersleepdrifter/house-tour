@@ -1,6 +1,7 @@
 // Resolution streaming (PLAN P4.5). Sits between the selector and the blender:
 //  - every active sweep is loaded at 1k; the #1 sweep (best score) is upgraded to 2k after it has been #1 for
-//    CONFIG.streaming.upgradeDwellMs (so walking past a sweep doesn't start a 100 MB upload);
+//    CONFIG.streaming.upgradeDwellMs and the player stands still (`still()`, O9) (so walking past a sweep doesn't start a
+//    100 MB upload);
 //  - what the renderer uses is pinned in the tile loader (1k of every kept sweep, 2k of the #1 sweep): everything else
 //    is evictable LRU. Budget pressure on a needed 1k load first drops the 2k (the slot falls back to its 1k);
 //  - when nothing is loading and #1 has stayed put for prefetchIdleMs, its neighbours' 1k cubes are prefetched one at a
@@ -17,7 +18,7 @@ const isAbort = (e) => e?.name === 'AbortError';
  * @param blender createBlender() api (setActive / setCube / keep)
  * @param sweeps  sweeps.json entries ({ i, pos, neighbors })
  */
-export function createStreamer({ tiles, blender, sweeps, maxRes = '2k', cfg = CONFIG.streaming, now = () => performance.now() }) {
+export function createStreamer({ tiles, blender, sweeps, maxRes = '2k', cfg = CONFIG.streaming, now = () => performance.now(), still = () => true }) {
   const byId = new Map(sweeps.map((s) => [s.i, s]));
   let top = null, topSince = 0;
   let upgrade = null; // { id, controller } while a 2k request is in flight
@@ -110,8 +111,10 @@ export function createStreamer({ tiles, blender, sweeps, maxRes = '2k', cfg = CO
       if (top === null) return;
       pins();
       const t = now();
-      if (maxRes === '2k' && hi !== top && !upgrade && t >= retryAt && t - topSince >= cfg.upgradeDwellMs) startUpgrade(top);
-      if (!prefetch && !upgrade && t - topSince >= cfg.prefetchIdleMs && tiles.stats().inflight === 0) {
+      // O9 (human-approved): a 2k upgrade (96 MB of uploads) starts only once the player stands still, so walking
+      // through sweeps doesn't start and abort one per sweep.
+      if (maxRes === '2k' && hi !== top && !upgrade && t >= retryAt && t - topSince >= cfg.upgradeDwellMs && still()) startUpgrade(top);
+      if (!prefetch && !upgrade && t - topSince >= cfg.prefetchIdleMs && tiles.stats().inflight === 0 && still()) { // speculative: only when still (O9)
         const eye = byId.get(top);
         const next = [...(eye?.neighbors ?? [])].filter((n) => byId.has(n) && !tiles.has(n, '1k'))
           .sort((a, b) => dist(byId.get(a), eye) - dist(byId.get(b), eye))[0];
@@ -123,6 +126,7 @@ export function createStreamer({ tiles, blender, sweeps, maxRes = '2k', cfg = CO
   };
   const dist = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
   // Prefetch only while there is room for one more 1k cube without evicting anything (speculative gets would refuse anyway).
-  const roomFor1k = () => { const s = tiles.stats(); return s.textureBytes + cubeBytes('1k') <= s.budgetBytes; };
+  // Spare cubes (O9: storage allocated before `ready` for recycling) count as room.
+  const roomFor1k = () => { const s = tiles.stats(); return s.textureBytes - (s.spareBytes ?? 0) + cubeBytes('1k') <= s.budgetBytes; };
   return api;
 }

@@ -1,5 +1,5 @@
 // Debug/test hooks driven by URL params (see PLAN P0.2).
-// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8&occlusion=0&pvs=0
+// ?cam=x,y,z&yaw=deg&pitch=deg&fov=deg&mode=...&sweep=i&res=1k|2k&freeze=1&w=640&h=480&gyro=fake&quality=low&depthFormat=rgba8&occlusion=0&pvs=0&adaptive=0
 const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function parseDebug(search = location.search) {
@@ -21,6 +21,7 @@ export function parseDebug(search = location.search) {
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
     pvs: num(q.get('pvs')), // O8: ?pvs=0 = no precomputed-visibility culling (frustum only)
+    adaptive: num(q.get('adaptive')), // O9: 0 = fixed render scale (no adaptive DPR, the depth pre-pass stays on)
   };
 }
 
@@ -64,6 +65,9 @@ export function installDebug(ctx, dbg) {
       ...(ctx.tiles ? ctx.tiles.stats() : {}),
     }),
     get tiles() { return ctx.tiles; },
+    // O9 frame pacing: per-frame main-thread work and upload stats (reset() starts a new measurement), adaptive scale.
+    pacing: ctx.pacer ? { stats: () => ctx.pacer.stats(), reset: () => ctx.pacer.reset(), log: () => ctx.pacer.log() } : null,
+    scale: () => ctx.scaler?.state() ?? null,
     setCamera,
     getPlayer: () => (ctx.player
       ? { ...ctx.player.getState(), fov: camera.fov, projY: camera.projectionMatrix.elements[5], yawOffset: ctx.mixer?.yawOffset ?? 0, gyroActive: !!ctx.mixer?.absOrientation }

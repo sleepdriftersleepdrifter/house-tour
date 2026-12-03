@@ -19,7 +19,8 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
 test('O7 main-pass overdraw <= overdrawMax with the depth pre-pass @desktop', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?mode=projection&w=320&h=180');
+  // adaptive=0 (O9): the adaptive render scale starts lean, without the pre-pass; this test is about the pre-pass itself.
+  await page.goto('/?mode=projection&w=320&h=180&adaptive=0');
   await page.evaluate(() => window.__game.ready);
   await page.waitForFunction(() => window.__game.projection);
   expect(await page.evaluate(() => window.__game.projection.prepassActive())).toBe(true);
