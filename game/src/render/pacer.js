@@ -50,6 +50,7 @@ export function createPacer({
     let bytes = 0;
     while (queue.length) {
       const u = queue[0];
+      if (u.skip?.()) { queue.shift(); u.resolve(undefined); continue; } // cancelled (e.g. its load was aborted): free
       if (bytes > 0 && (bytes + u.bytes > bytesPerFrame || now() - t0 >= sliceMs)) break;
       queue.shift();
       bytes += u.bytes;
@@ -61,12 +62,15 @@ export function createPacer({
   }
 
   return {
-    /** Queue an upload of `bytes`; `run` does it (inside a frame). Resolves with run's result. priority 0 = needed now. */
-    upload(bytes, run, priority = 1) {
+    /**
+     * Queue an upload of `bytes`; `run` does it (inside a frame). Resolves with run's result (undefined if `skip()` said
+     * it was no longer wanted when its turn came: then it costs nothing). priority 0 = needed now.
+     */
+    upload(bytes, run, priority = 1, skip = null) {
       return new Promise((resolve, reject) => {
         let k = queue.length;
         while (k > 0 && queue[k - 1].priority > priority) k--;
-        queue.splice(k, 0, { bytes, run, priority, resolve, reject });
+        queue.splice(k, 0, { bytes, run, priority, resolve, reject, skip });
         schedule();
       });
     },

@@ -123,6 +123,7 @@ export function createStreamer({ tiles, blender, sweeps, maxRes = '2k', cfg = CO
   };
   const dist = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
   // Prefetch only while there is room for one more 1k cube without evicting anything (speculative gets would refuse anyway).
-  const roomFor1k = () => { const s = tiles.stats(); return s.textureBytes + cubeBytes('1k') <= s.budgetBytes; };
+  // Spare cubes (O9: storage allocated before `ready` for recycling) count as room.
+  const roomFor1k = () => { const s = tiles.stats(); return s.textureBytes - (s.spareBytes ?? 0) + cubeBytes('1k') <= s.budgetBytes; };
   return api;
 }

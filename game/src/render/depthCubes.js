@@ -64,7 +64,11 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
     uniforms: { origin: { value: new THREE.Vector3() } },
   });
   const bytes = 6 * size * size * (packed ? 4 : 8) + 6 * size * size * 4; // colour + depth buffer
-  const lru = createLRU({ budgetBytes: budgetMB * 1048576, onEvict: (_k, rt) => rt.dispose() });
+  // O9: render targets are recycled: a new cube takes a spare (reserve(), before `ready`) or, with the LRU full, the storage
+  // of the cube it evicts. A fresh target's first render costs a long GPU frame under software GL.
+  let recycling = null;
+  const lru = createLRU({ budgetBytes: budgetMB * 1048576, onEvict: (_k, rt) => { if (recycling) recycling.push(rt); else rt.dispose(); } });
+  const isSpare = (k) => typeof k === 'string';
   let renders = 0, faces = 0;
   const jobs = new Map(); // sweep id -> { sweep, rt, cam, face, resolve, promise, keep } (O9: rendered one face per frame)
 
@@ -72,6 +76,17 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
     type: packed ? THREE.UnsignedByteType : THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true,
   });
+  /** A render target for a new cube: a spare, else the oldest evictable cube's (if the LRU is full), else a new one. */
+  function acquire(keep) {
+    const spare = lru.keys().find(isSpare);
+    if (spare !== undefined) { const rt = lru.peek(spare); lru.delete(spare); return rt; }
+    recycling = [];
+    lru.makeRoom(bytes, (k) => keep.includes(k) || jobs.has(k));
+    const rt = recycling.pop();
+    for (const r of recycling) r.dispose();
+    recycling = null;
+    return rt ?? newTarget();
+  }
   function newJob(sweep, rt = newTarget()) {
     const cam = new THREE.CubeCamera(CONFIG.depth.near, CONFIG.camera.far, rt);
     cam.position.fromArray(sweep.pos);
@@ -152,7 +167,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       if (!pacer) return Promise.resolve(this.get(sweep, keep));
       let job = jobs.get(sweep.i);
       if (!job) {
-        job = newJob(sweep);
+        job = newJob(sweep, acquire(keep));
         job.promise = new Promise((r) => { job.resolve = r; });
         jobs.set(sweep.i, job);
         pacer.wake();
@@ -179,8 +194,20 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       renderFace(job);
       job.rt.dispose();
     },
+    /** O9: fill the LRU budget with spare targets now (before `ready`), each set up and cleared once. */
+    reserve() {
+      const target = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+      renderer.setClearColor(0x000000, 0);
+      for (let k = 0; lru.makeRoom(bytes, () => true); k++) {
+        const rt = newTarget();
+        for (let f = 0; f < 6; f++) { renderer.setRenderTarget(rt, f); renderer.clear(); }
+        lru.set(`spare:${k}`, rt, bytes);
+      }
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(clear, alpha);
+    },
     queued: () => jobs.size,
-    stats: () => ({ ...lru.stats(), renders, faces, queued: jobs.size, format, size }),
+    stats: () => ({ ...lru.stats(), spares: lru.keys().filter(isSpare).length, renders, faces, queued: jobs.size, format, size }),
     /** Free every cached cube (tests: the texture count must return to its baseline). */
     dispose() {
       for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); }

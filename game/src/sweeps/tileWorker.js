@@ -5,7 +5,14 @@
 //           out { id, batch: [{ f, x, y, bitmap }] } | { id, error } | { id, done: true }
 const jobs = new Map(); // id -> AbortController
 
-const decode = (blob) => createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+// O9: one decode at a time. Fetches still overlap, but a burst of decodes (96 tiles for a 2k cube) would take every core
+// at once, and a software-GL renderer then misses frames.
+let decoding = Promise.resolve();
+const decode = (blob) => {
+  const p = decoding.then(() => createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  decoding = p.catch(() => {});
+  return p;
+};
 
 self.onmessage = async ({ data }) => {
   if (data.abort !== undefined) { jobs.get(data.abort)?.abort(); jobs.delete(data.abort); return; }

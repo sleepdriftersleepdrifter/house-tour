@@ -10,7 +10,7 @@ import { loadSpawns, sweepPose, hasFallen } from './player/spawn.js';
 import { showToast } from './ui/toast.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
-import { loadAtlasArray } from './render/meshAtlas.js';
+import { loadAtlasArray, createAtlasArray } from './render/meshAtlas.js';
 import { fetchHouse, buildHouseMeshes, createMeshTexMaterial } from './render/house.js';
 import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createDepthPrepass } from './render/depthPrepass.js';
@@ -39,7 +39,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.perf.maxDpr[preset]));
 // O9 frame pacing: texture uploads and depth-cube faces are spread over frames under a per-frame budget (render/pacer.js);
 // walking scales the pixel ratio by the measured frame time (render/adaptiveScale.js; still test frames keep a fixed one).
 const pacer = createPacer({ bytesPerFrame: CONFIG.perf.uploadBytesPerFrame[preset] });
-const scaler = dbg.freeze ? null : createAdaptiveScale({ dpr: devicePixelRatio, maxDpr: CONFIG.perf.maxDpr[preset] });
+const scaler = dbg.freeze || dbg.adaptive === 0 ? null : createAdaptiveScale({ dpr: devicePixelRatio, maxDpr: CONFIG.perf.maxDpr[preset] });
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -60,9 +60,13 @@ if (dbg.freeze) {
 // `frame` keeps the last game frame's counts: depth-cube and calibration renders overwrite renderer.info in between.
 // O9: while programs are compiling (`passes.hold` > 0) frames are held back, so nothing draws with a program that is
 // still linking (that would block until it is); the frame is drawn once they are ready.
-const passes = { prepass: null, hold: 0, missed: false };
+// O9: when walking, a render() from outside the game loop (teleport, resize, settings, a streamed texture) only marks the
+// view dirty and the loop draws it with its own frame, so a frame never draws the scene twice. Still frames (freeze=1)
+// have no loop and draw at once.
+const passes = { prepass: null, hold: 0, missed: false, dirty: false, inTick: false };
 const frame = { calls: 0, triangles: 0, passes: 1 };
 const render = () => {
+  if (!dbg.freeze && !passes.inTick) { passes.dirty = true; return; }
   if (passes.hold > 0) { passes.missed = true; return; }
   if (passes.prepass) passes.prepass.render();
   else renderer.render(scene, camera);
@@ -119,8 +123,10 @@ async function loadHouse(walkmapP) {
   performance.mark('o10:atlas-low');
   const level = CONFIG.meshTexture[preset];
   if (level) {
+    // O9: the detail array's storage is allocated (and cleared) now; only its uploads come after `ready`.
+    const detailTex = createAtlasArray(renderer, data.layers, level);
     let started = null; // memoized: started once, after `ready` (it would starve the first frames), or earlier by a frozen test frame
-    house.startDetail = () => (started ??= loadAtlasArray(renderer, data.layers, level, houseUrl, { pacer, priority: 2 }).then((tex) => {
+    house.startDetail = () => (started ??= loadAtlasArray(renderer, data.layers, level, houseUrl, { pacer, priority: 2, tex: detailTex }).then((tex) => {
       const low = house.atlas;
       setAtlas(tex);
       low.dispose();
@@ -178,12 +184,18 @@ if (!dbg.freeze) {
     const dt = (now - last) / 1000;
     const stepped = player.update(dt);
     const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
-    const draw = stepped || moved || blending;
+    const draw = stepped || moved || blending || passes.dirty;
+    passes.dirty = false;
+    passes.inTick = true;
     if (draw) render();
+    passes.inTick = false;
     // O9 adaptive render scale: a frame-time sample is the interval between two consecutively rendered frames.
     if (draw && drewLast && scaler) {
-      const pr = scaler.sample(now - last);
-      if (pr !== null) { renderer.setPixelRatio(pr); resize(); }
+      const step = scaler.sample(now - last);
+      if (step) {
+        if (passes.prepass) passes.prepass.enabled = CONFIG.perf.depthPrepass && !step.lean;
+        if (step.pixelRatio !== renderer.getPixelRatio()) { renderer.setPixelRatio(step.pixelRatio); resize(); }
+      }
     }
     drewLast = draw;
     last = now;
@@ -198,6 +210,12 @@ async function initTiles() {
   tilesCtx.sweeps = sweeps;
   tilesCtx.calibration = cal;
   tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder, pacer });
+  // O9: cube storage is allocated now, not in play, where a fresh 2k cube costs a ~45 ms GPU frame under software GL:
+  // reserve2k spare 2k cubes, then spare 1k cubes up to the budget. Loads recycle them.
+  if (!dbg.freeze) {
+    if (CONFIG.tiles.maxRes[preset] === '2k') tilesCtx.tiles.reserve('2k', CONFIG.perf.reserve2k);
+    tilesCtx.tiles.reserve('1k', Infinity);
+  }
 }
 
 // mode=projection: the mesh coloured by sweep panoramas through the production projection material (P4.1), with
@@ -295,6 +313,7 @@ async function initProjection() {
   await compileHeld(scene, camera);
   await depths.compileAsync(meshes[0], camera);
   depths.warm();
+  if (!dbg.freeze) depths.reserve();
   passes.hold--;
   passes.missed = false;
   render();
