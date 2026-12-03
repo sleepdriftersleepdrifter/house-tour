@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8 merged the walk still has 1–3 long tasks of 50–101 ms and the worst frame work reaches 22–23 ms > 20; see the O9 result) |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8 and a cheaper culler the walk still has 2–8 long tasks of 50–98 ms; the cost is tile uploads at one teleport + 2k upgrade per second; see the O9 result) |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -489,6 +489,15 @@ gate holds only on a fast run of the software-GL machine.
   the walk's teleport moments, where O8's culler rewrites and re-uploads many chunk index buffers in one frame. A 2 MB
   upload budget (1–2 per run) and 5k-triangle depth slices (1–3 per run, worst frame work 23.2 ms) didn't help, so both
   stay at 4 MB / 10k (the values P4.5 was verified with: 2k max 707 ms). Gate not loosened; status stays blocked.
+- **Culler fix (owner decision b, 2026-12-03):** `render/pvs.js` now sorts each chunk's triangles by cluster once at load,
+  so a cell change copies whole runs of visible clusters (native copies) instead of testing every triangle; ?pvs=0 draws
+  the same sorted order, so on/off still match. O8's gates pass with it (triangles 0.47 at sweep 0, walk SSIM worst
+  0.99896, P4.2), and O7 / P4.1–P4.4 pass. Measured before the change, a cell change cost ≤ 2.6 ms of JS and ~0.5–3.5 ms
+  of GPU per frame, so spreading rewrites over frames was not needed. It didn't fix the gate: 6 walk runs gave 2, 8, 3, 2,
+  3, 2 long tasks of 50–98 ms (p95 frame interval 33 ms), and the worst frame's main-thread work was 14–24 ms (60 ms in
+  one run). A CPU profile of the worst frames puts the main-thread time in tile uploads: `texSubImage2D` blocking 5–15 ms
+  and `ImageBitmap.close` 2–3 ms (the GPU process is behind). The scripted walk teleports to a new sweep every second,
+  so each second starts a new 2k upgrade (96 MB): ~2.7 GB of uploads in 20 s.
 
 ### O10 — Load path
 
