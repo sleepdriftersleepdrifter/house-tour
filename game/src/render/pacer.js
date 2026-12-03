@@ -7,14 +7,18 @@
 // The pacer only requests animation frames while it has work: an idle view stays idle. No DOM beyond `raf`.
 import { CONFIG } from '../config.js';
 
+/** Upload priority from which work waits for `idle()` (O9: the detail atlas and speculative prefetches). */
+export const DEFERRED = 2;
+
 /**
  * @param bytesPerFrame upload byte budget per frame
  * @param sliceMs       main-thread time per frame the queue may use (a frame's stepper work counts against it)
  * @param budgetMs      frame work above this counts as "over" in stats (CONFIG.perf.frameBudgetMs)
+ * @param idle          () => whether background uploads (priority >= DEFERRED) may run now (the player stands still)
  */
 export function createPacer({
   bytesPerFrame = CONFIG.perf.uploadBytesPerFrame.high, sliceMs = CONFIG.perf.uploadSliceMs, budgetMs = CONFIG.perf.frameBudgetMs,
-  raf = (f) => requestAnimationFrame(f), now = () => performance.now(),
+  raf = (f) => requestAnimationFrame(f), now = () => performance.now(), idle = () => true,
 } = {}) {
   const queue = []; // { bytes, run, priority, resolve, reject } sorted by priority (0 first), FIFO within one
   const steppers = new Set(); // () => true (did work, has more) / false (did its last) / null (nothing to do)
@@ -56,6 +60,7 @@ export function createPacer({
     while (queue.length) {
       const u = queue[0];
       if (u.skip?.()) { queue.shift(); u.resolve(undefined); continue; } // cancelled (e.g. its load was aborted): free
+      if (u.priority >= DEFERRED && !idle()) break; // background work (detail atlas, prefetch) waits for the player to stand still
       if (bytes > 0 && (bytes + u.bytes > bytesPerFrame || now() - t0 >= sliceMs)) break;
       queue.shift();
       bytes += u.bytes;

@@ -39,7 +39,8 @@ const preset = resolveQuality({ param: dbg.quality, saved: settings.get().qualit
 renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.perf.maxDpr[preset]));
 // O9 frame pacing: texture uploads and depth-cube faces are spread over frames under a per-frame budget (render/pacer.js);
 // walking scales the pixel ratio by the measured frame time (render/adaptiveScale.js; still test frames keep a fixed one).
-const pacer = createPacer({ bytesPerFrame: CONFIG.perf.uploadBytesPerFrame[preset] });
+const pacer = createPacer({ bytesPerFrame: CONFIG.perf.uploadBytesPerFrame[preset],
+  idle: () => performance.now() - motion.at >= CONFIG.streaming.stillMs }); // background uploads wait for the player to stand still
 const scaler = dbg.freeze || dbg.adaptive === 0 ? null : createAdaptiveScale({ dpr: devicePixelRatio, maxDpr: CONFIG.perf.maxDpr[preset] });
 if (scaler) renderer.setPixelRatio(scaler.pixelRatio);
 document.body.appendChild(renderer.domElement);
@@ -191,6 +192,7 @@ let gyro = null;
 let touchSetup = null; // the lazily loaded touch module (coarse pointers); `init` waits for it
 const gyroConfig = { ...CONFIG.input.gyro, smoothing: settings.get().gyroSmoothing }; // live copy: the settings panel edits it
 const live = { projection: null }; // per-frame hook set by initProjection when walking with mode=projection
+const motion = { at: -Infinity }; // O9: when the camera last moved (the 2k upgrade waits for the player to stand still)
 if (!dbg.freeze) {
   attachKeyboardMouse(mixer, renderer.domElement, { sens: () => settings.get().mouseSens });
   // Touch, joystick, gyro and the start overlay only exist on coarse pointers: their code is a separate chunk (O10).
@@ -212,6 +214,7 @@ if (!dbg.freeze) {
   });
   // Render only when the view changed: a continuous loop starves software-GL environments (CI).
   let last = performance.now(), drewLast = false;
+  const lastPos = new THREE.Vector3(Infinity, 0, 0);
   const tick = (now) => {
     const t0 = performance.now();
     let moved = false;
@@ -223,6 +226,7 @@ if (!dbg.freeze) {
       }
     }
     gyro?.update();
+    if (!camera.position.equals(lastPos)) { motion.at = performance.now(); lastPos.copy(camera.position); }
     const dt = (now - last) / 1000;
     const stepped = player.update(dt);
     const blending = live.projection?.(Math.min(dt, CONFIG.player.maxDt), camera.position) ?? false;
@@ -290,7 +294,9 @@ async function initProjection() {
     },
   });
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
-  const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
+  // O9: "still" = the camera hasn't moved for CONFIG.streaming.stillMs (tracked by the game loop; still frames never move).
+  const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset],
+    still: () => performance.now() - motion.at >= CONFIG.streaming.stillMs });
   const setMeshtex = (on) => { for (const m of meshes) m.material = on ? house.meshtex : proj.material; };
   passes.prepass = createDepthPrepass({
     renderer, scene, camera, meshtex: house.meshtex, projection: proj.material,

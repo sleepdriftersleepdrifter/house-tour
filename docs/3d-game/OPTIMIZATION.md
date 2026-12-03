@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8 and a cheaper culler the walk still has 2–8 long tasks of 50–98 ms; the cost is tile uploads at one teleport + 2k upgrade per second; see the O9 result) |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8, a cheaper culler and the delayed 2k upgrade, the walk passes 2 of 6 runs; the others have 1–2 long tasks of 53–66 ms; see the O9 result) |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -498,6 +498,14 @@ gate holds only on a fast run of the software-GL machine.
   one run). A CPU profile of the worst frames puts the main-thread time in tile uploads: `texSubImage2D` blocking 5–15 ms
   and `ImageBitmap.close` 2–3 ms (the GPU process is behind). The scripted walk teleports to a new sweep every second,
   so each second starts a new 2k upgrade (96 MB): ~2.7 GB of uploads in 20 s.
+- **Delayed 2k upgrade (human-approved, owner decision option 1, 2026-12-03):** the streamer starts a 2k upgrade only
+  after the #1 sweep has held `streaming.upgradeDwellMs` (raised 100 → 300 ms) *and* the camera hasn't moved for
+  `streaming.stillMs` (150 ms); the speculative 1k prefetch waits for the same, and the pacer's background uploads
+  (priority ≥ 2: the detail atlas, prefetches) run only while the player stands still. An upgrade in flight is still
+  aborted when the #1 sweep changes. Walk uploads: 2.7 GB → ~0.76 GB. P4.5: 2k reached on 20/20 arrivals, max 853 ms,
+  median 684 ms (≤ 1500). Walk gate, 6 runs: 0, 0, 2, 2, 1, 1 long tasks of 53–66 ms at no fixed moment; worst frame work
+  11.8–19.3 ms, 32 ms in one run. Still not reliable on this VM, so the status stays blocked; the remaining per-second
+  load is the walk's four new 1k cubes per teleport (~96 MB of uploads per second) plus depth-cube slices.
 
 ### O10 — Load path
 

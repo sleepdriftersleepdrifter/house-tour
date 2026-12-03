@@ -57,7 +57,9 @@ export const CONFIG = {
     budgetMBByPreset: { low: 75, medium: 200, high: 300 }, maxRes: { low: '1k', medium: '2k', high: '2k' } },
   // Resolution streaming (P4.5): the #1 sweep must stay #1 this long before its 2k upgrade starts; the #1 sweep's
   // neighbours are prefetched at 1k once it has been #1 for prefetchIdleMs and nothing is loading.
-  streaming: { upgradeDwellMs: 100, prefetchIdleMs: 400, retryMs: 250 },
+  // O9 (human-approved, 2026-12-03): the 2k upgrade also waits until the camera hasn't moved for stillMs, and the dwell was
+  // raised from 100 ms: walking through sweeps started (and aborted) a 96 MB upload per sweep.
+  streaming: { upgradeDwellMs: 300, stillMs: 150, prefetchIdleMs: 400, retryMs: 250 },
   // Projection-convention search (P3.3): render size, yaws per sweep, vertical FOV, tile resolution.
   calibration: { w: 320, h: 240, yaws: [0, 90, 180, 270], fov: 75, res: '2k' },
   // Projection material (P4.1): sweeps projected at once (N) per quality preset. Texture units used = N panos + N depth
