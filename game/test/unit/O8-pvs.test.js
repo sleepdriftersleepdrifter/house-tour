@@ -1,7 +1,7 @@
 // O8: precomputed visibility (tools/build-pvs.mjs -> data/pvs.{json,bin}, format: src/render/pvsFormat.js). Checks the
 // committed files: integrity and provenance, the runtime's clusters match the builder's, the PVS is conservative from
-// every sweep's camera (dense rays: every cluster they hit is in the row), the selector casts no BVH rays, and a sample
-// of rows and horizon tables rebuilt from scratch matches the committed bytes (the full rebuild takes minutes).
+// every sweep's camera (dense rays: every cluster they hit is in the row), the selector casts at most one line-of-sight
+// ray per candidate, and a sample of rows rebuilt from scratch matches the committed bytes (the full rebuild takes minutes).
 import { test, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,37 +75,45 @@ test('O8 conservative: from every sweep camera, every cluster a dense ray set hi
   expect(missed / hits, misses.join('; ')).toBeLessThanOrEqual(T.missedHitFractionMax);
 }, 120000);
 
-test('O8 the selector casts no BVH rays', () => {
-  const calls = { n: 0 };
+// Decision 2026-12-03 (option a): the selector keeps exact BVH rays for line of sight (P4.2), one per candidate per tick.
+test('O8 the selector casts only line-of-sight rays: at most one per candidate per tick', () => {
+  const calls = { raycastFirst: 0, other: 0 };
   const spied = ['raycast', 'raycastFirst', 'shapecast', 'intersectsGeometry'].map((m) => [m, MeshBVH.prototype[m]]);
-  for (const [m, f] of spied) MeshBVH.prototype[m] = function (...a) { calls.n++; return f.apply(this, a); };
+  for (const [m, f] of spied) MeshBVH.prototype[m] = function (...a) { calls[m === 'raycastFirst' ? m : 'other']++; return f.apply(this, a); };
+  const geo = new THREE.BufferGeometry();
+  const { position, index } = mergeWorld(house);
+  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  const bvh = new MeshBVH(geo);
+  let ticks = 0, worst = 0;
   try {
-    const sel = createSelector(sweeps, pvs, { n: 4 });
+    const sel = createSelector(sweeps, bvh, pvs, { n: 4 });
     for (let k = 0; k < sweeps.length - 1; k++) {
       const a = new THREE.Vector3(...sweeps[k].pos), b = new THREE.Vector3(...sweeps[k + 1].pos);
-      for (let j = 0; j < 10; j++) sel.select(a.clone().lerp(b, j / 10));
+      for (let j = 0; j < 10; j++) {
+        const before = sel.rays;
+        sel.select(a.clone().lerp(b, j / 10));
+        worst = Math.max(worst, sel.rays - before);
+        ticks++;
+      }
     }
+    expect(calls.raycastFirst).toBe(sel.rays); // every BVH query is a line-of-sight ray the selector counted
   } finally { for (const [m, f] of spied) MeshBVH.prototype[m] = f; }
-  expect(calls.n).toBe(0);
+  expect(calls.other).toBe(0);
+  console.log(`O8 selector: ${calls.raycastFirst} rays over ${ticks} ticks, worst ${worst} per tick`);
+  expect(worst).toBeLessThanOrEqual(T.selectorRaysPerTickMax);
 });
 
-test('O8 reproducible: a sample of rows and horizon tables rebuilt from scratch matches pvs.bin', () => {
+test('O8 reproducible: a sample of rows rebuilt from scratch matches pvs.bin', () => {
   const { house: h, wm: w, sweeps: sw } = loadInputs();
   const { samples, triCluster } = clusterSamples(h);
   const { cells } = pvsCells(w, sw);
   const pick = cells.map((c, r) => [c, r]).filter((_, r) => r % Math.ceil(cells.length / T.reproRows) === 0);
-  const hs = sw.map((_, i) => i).filter((i) => i % Math.ceil(sw.length / T.reproSweeps) === 0);
   const { position, index } = mergeWorld(h);
-  const out = computeRows(pick.map(([c]) => c), hs, samples, sw, position, index, CONFIG.pvs, triCluster);
+  const out = computeRows(pick.map(([c]) => c), samples, sw, position, index, CONFIG.pvs, triCluster);
   pick.forEach(([, r], k) => {
     const visRaw = out.vis[k], los = out.los[k];
     for (let c = 0; c < pvs.clusters; c++) if ((visRaw[c >> 3] >> (c & 7)) & 1) expect(pvs.visible(r, c), `row ${r} cluster ${c}`).toBe(true);
     expect([...pvs.los.subarray(r * pvs.losBytes, r * pvs.losBytes + los.length)]).toEqual([...los]);
-  });
-  const hSec = pvs.header.sections.find((s) => s.name === 'horizon');
-  const bin = fs.readFileSync(path.join(data, 'pvs.bin'));
-  hs.forEach((i, k) => {
-    const t = out.hor[k], off = hSec.offset + i * hSec.rowBytes;
-    expect(sha(bin.subarray(off, off + t.length)), `horizon of sweep ${i}`).toBe(sha(Buffer.from(t)));
   });
 }, 300000);

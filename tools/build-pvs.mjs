@@ -14,8 +14,6 @@
 //    with the rows of the walk cells it touches (dilation by one cell: covers sampling gaps and the eye crossing a border).
 // 4. Candidates: sweep s is a candidate of a cell if the ray from the sweep's camera to some line-of-sight eye point is
 //    clear up to selection.losEpsM short of it (the selector's old runtime test).
-// 5. Horizon: per sweep, bin and elevation band, the nearest BVH hit over subAz × (band width / subElDeg) sub-rays spread
-//    evenly across the bin and band (minimum, so the table is conservative), encoded by pvsFormat.encodeDistance.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,7 +24,7 @@ import * as THREE from '../game/node_modules/three/build/three.module.js';
 import { MeshBVH } from '../game/node_modules/three-mesh-bvh/src/index.js';
 import { CONFIG } from '../game/src/config.js';
 import { decodeHouse, mergeWorld } from '../game/src/render/houseFormat.js';
-import { chunkClusters, squareLabels, encodeDistance, PVS_FORMAT, PVS_VERSION, NO_ROW } from '../game/src/render/pvsFormat.js';
+import { chunkClusters, squareLabels, PVS_FORMAT, PVS_VERSION, NO_ROW } from '../game/src/render/pvsFormat.js';
 import { parseWalkmap } from '../game/src/player/walkmap.js';
 import { DATA_DIR } from './build-walkmap.mjs';
 
@@ -137,7 +135,7 @@ export function pvsCells(wm, sweeps, cfg = CONFIG.pvs) {
 }
 
 /** Visibility rows for the given cells: { vis: Uint8Array[] (undilated), los: Uint8Array[] }. */
-export function computeRows(cells, horizonSweeps, samples, sweeps, positions, index, cfg, triCluster) {
+export function computeRows(cells, samples, sweeps, positions, index, cfg, triCluster) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
@@ -182,26 +180,7 @@ export function computeRows(cells, horizonSweeps, samples, sweeps, positions, in
     }
     vis.push(v); los.push(s);
   }
-  const H = cfg.horizon, bands = H.elEdgesDeg.length - 1, hor = [];
-  for (const i of horizonSweeps) {
-    const t = new Uint8Array(bands * H.bins);
-    ray.origin.fromArray(sweeps[i].pos);
-    for (let band = 0; band < bands; band++) {
-      const e0 = H.elEdgesDeg[band], e1 = H.elEdgesDeg[band + 1], se = Math.max(1, Math.round((e1 - e0) / H.subElDeg));
-      for (let b = 0; b < H.bins; b++) {
-        let m = H.maxM;
-        for (let ia = 0; ia < H.subAz; ia++) for (let ie = 0; ie < se; ie++) {
-          const az = (b + (ia + 0.5) / H.subAz) * 2 * Math.PI / H.bins, el = (e0 + (e1 - e0) * (ie + 0.5) / se) * Math.PI / 180;
-          ray.direction.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
-          const hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, m);
-          if (hit && hit.distance < m) m = hit.distance;
-        }
-        t[band * H.bins + b] = encodeDistance(m, H);
-      }
-    }
-    hor.push(t);
-  }
-  return { vis, los, hor };
+  return { vis, los };
 }
 
 /** Build the PVS. Returns { json, bin, header }. */
@@ -211,16 +190,13 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
   const { nx, nz, cells, index: idx, touching } = pvsCells(wm, sweeps, cfg);
   const { position, index } = mergeWorld(house);
   const jobs = Array.from({ length: Math.max(1, workers) }, (_, w) => cells.filter((_, k) => k % workers === w));
-  const parts = await Promise.all(jobs.map((job, w) => new Promise((resolve, reject) => {
-    const hs = sweeps.map((_, i) => i).filter((i) => i % workers === w);
-    const wk = new Worker(fileURLToPath(import.meta.url), { workerData: { pvsJob: { cells: job, horizonSweeps: hs, samples, sweeps, position, index, cfg, triCluster } } });
+  const parts = await Promise.all(jobs.map((job) => new Promise((resolve, reject) => {
+    const wk = new Worker(fileURLToPath(import.meta.url), { workerData: { pvsJob: { cells: job, samples, sweeps, position, index, cfg, triCluster } } });
     wk.once('message', resolve);
     wk.once('error', reject);
   })));
   const rowsVis = new Array(cells.length), rowsLos = new Array(cells.length);
   parts.forEach((p, w) => p.vis.forEach((v, k) => { rowsVis[k * workers + w] = v; rowsLos[k * workers + w] = p.los[k]; }));
-  const H = cfg.horizon, hRow = align4((H.elEdgesDeg.length - 1) * H.bins), horizon = new Uint8Array(sweeps.length * hRow);
-  parts.forEach((p, w) => p.hor.forEach((t, k) => horizon.set(t, (k * workers + w) * hRow)));
 
   // Dilation: each row OR the rows it touches.
   const L = wm.header.layers;
@@ -240,7 +216,7 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
   const sections = [];
   const blobs = [];
   let off = 0;
-  for (const [name, type, data, rowBytes] of [['index', 'uint16', new Uint8Array(idx.buffer), undefined], ['vis', 'bitset', vis, visBytes], ['los', 'bitset', los, losBytes], ['horizon', 'uint8', horizon, hRow]]) {
+  for (const [name, type, data, rowBytes] of [['index', 'uint16', new Uint8Array(idx.buffer), undefined], ['vis', 'bitset', vis, visBytes], ['los', 'bitset', los, losBytes]]) {
     sections.push({ name, type, offset: off, byteLength: data.byteLength, ...(rowBytes ? { rowBytes } : {}) });
     blobs.push(data);
     const pad = align4(data.byteLength) - data.byteLength;
@@ -255,7 +231,6 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
     bin: 'pvs.bin', cellMm: cfg.cellMm, snapMm: cfg.snapMm, originMm: wm.header.originMm, nx, nz, layers: L,
     clusterMm: cfg.clusterMm, clusters: C, chunkClusters: counts, sweeps: sweeps.length, rows: cells.length,
     params: { samplesPerCluster: cfg.samplesPerCluster, forwardRays: cfg.forwardRays, rayEpsM: cfg.rayEpsM, eyeHeights: cfg.eyeHeights, losGridMm: cfg.losGridMm, losEpsM: CONFIG.selection.losEpsM, dilateCells: 1 },
-    horizon: { bins: H.bins, elEdgesDeg: H.elEdgesDeg, subAz: H.subAz, subElDeg: H.subElDeg, minM: H.minM, maxM: H.maxM },
     sections, binBytes: bin.length, binSha256: sha(bin),
     houseBinSha256: sha(houseBin), walkmapBinSha256: sha(wmBin),
     stats: {
@@ -273,8 +248,8 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
 }
 
 if (!isMainThread && workerData?.pvsJob) {
-  const { cells, horizonSweeps, samples, sweeps, position, index, cfg, triCluster } = workerData.pvsJob;
-  parentPort.postMessage(computeRows(cells, horizonSweeps, samples, sweeps, position, index, cfg, triCluster));
+  const { cells, samples, sweeps, position, index, cfg, triCluster } = workerData.pvsJob;
+  parentPort.postMessage(computeRows(cells, samples, sweeps, position, index, cfg, triCluster));
 } else if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, v) => (x.startsWith('--') ? [...a, [x.slice(2), v[i + 1]]] : a), []));
   const outDir = path.resolve(here, args.out ?? DATA_DIR);

@@ -14,7 +14,7 @@ const sweeps = JSON.parse(fs.readFileSync(new URL('../../public/data/sweeps.json
 const pos = (s) => new THREE.Vector3(...s.pos);
 const CONFIG_NS = [CONFIG.projection.slots.low, CONFIG.projection.slots.medium];
 const pvs = loadPvsData();
-const mk = (n = T.n) => createSelector(sweeps, pvs, { n }); // O8: line of sight from the PVS (the BVH is only the ground truth here)
+const mk = (n = T.n) => createSelector(sweeps, bvh, pvs, { n }); // O8: candidates pruned by the PVS, exact rays for the rest
 
 const isBlocked = (a, eye) => {
   const d = a.distanceTo(eye);

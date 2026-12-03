@@ -159,7 +159,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | done |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
-| O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | blocked (P4.2 behind-wall test: precomputed line of sight can't match exact rays at doorway knife edges; see card) |
+| O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
@@ -403,32 +403,32 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - No popping: a scripted walk at 5 cm steps along the O1 path compares the image with and without PVS. Every frame
   must have SSIM ≥ 0.995 against frustum-only (the PVS is conservative).
 - P4.2 selector tests pass, and the selector does 0 BVH rays per tick.
+- *Human change (2026-12-03, option a):* the "0 BVH rays per tick" goal is dropped. The selector keeps exact BVH rays for
+  line of sight only (one per candidate per tick, gated by `O8.selectorRaysPerTickMax`), because precomputed line of sight
+  can't match P4.2's exact rays at doorway knife edges. P4.2 stays unchanged and passes. The PVS does everything else:
+  triangle culling, depth cubes, and extra selector candidates.
 
-**Result (blocked on the P4.2 item; everything else is in):** `tools/build-pvs.mjs` → `data/pvs.json` + `pvs.bin`
-(format: `game/src/render/pvsFormat.js`, ≈ 405 KB, ≈ 3.5 min on 4 workers). Rows are *walk cells*: the connected walkable
-parts of each 1 m square per layer (a wall through a square splits it; the runtime recomputes the components from the
-walkmap, so no label map ships). Visibility is per **1 m cluster of triangles inside each chunk** (845 clusters; the
-runtime recomputes them from house.bin's integer grid): a cluster is visible if a ray from an eye point reaches one of
-its sample points, or a forward ray (2000 directions from every point of a 0.2 m grid of the cell) hits it first; then
-dilated by one cell along the walk graph. Runtime
-(`render/pvs.js`): frustum ∩ PVS per cluster; each chunk draws from a dynamic index holding only its visible clusters
-(rewritten only when that set changes), so draw calls never grow. Depth cubes cull to their sweep's cell (no frustum).
-`?pvs=0` / `__game.pvs.setEnabled(false)` = frustum only. The selector takes its candidates (nearest, 2-ring, active, plus
-the cell's PVS candidates) and its line of sight from the PVS: no BVH rays (unit-tested with a spy on every MeshBVH query).
+**Result (done):** `tools/build-pvs.mjs` → `data/pvs.json` + `pvs.bin` (format: `game/src/render/pvsFormat.js`,
+113 KB, ≈ 3 min on 4 workers). Rows are *walk cells*: the connected walkable parts of each 1 m square per layer (a wall
+through a square splits it; the runtime recomputes the components from the walkmap, so no label map ships). Visibility is
+per **1 m cluster of triangles inside each chunk** (845 clusters; the runtime recomputes them from house.bin's integer
+grid): a cluster is visible if a ray from an eye point reaches one of its sample points, or a forward ray (2000
+directions from every point of a 0.2 m grid of the cell) hits it first; then dilated by one cell along the walk graph.
+Runtime (`render/pvs.js`): frustum ∩ PVS per cluster; each chunk draws from a dynamic index holding only its visible
+clusters (rewritten only when that set changes), so draw calls never grow. Depth cubes cull to their sweep's cell (no
+frustum). `?pvs=0` / `__game.pvs.setEnabled(false)` = frustum only. Frozen frames now load the walkmap too (the PVS needs it).
 - **Triangles at the O1 poses** (both passes of the pre-pass), frustum only → frustum ∩ PVS: sweep0 118,596 → 55,766
   (0.470), upstairs 40,484 → 4,340 (0.107), stairs 157,726 → 32,776 (0.208). Draw calls 14 / 4 / 18 → 14 / 2 / 8.
 - **Conservative:** from every sweep camera, 15 of 649,499 dense-ray hits land in a cluster outside the row (gate
   0.01 %). **No popping:** the 5 cm-step walk along the O1 path (671 frames, `@slow`, ≈ 10 min) against a `?pvs=0` page:
   worst SSIM 0.99888 (gate 0.995), 367 frames pixel-identical. Before the forward rays it was 0.974 (a doorway view).
-- **Blocked: "P4.2 a sweep behind a wall is never ranked first".** Its eyes sit at 55 % between neighbouring sweeps, i.e.
-  mostly *in doorways*, and the truth is an exact BVH ray with a 5 cm margin. Per-cell line of sight can't match that
-  (a 1 m cell sees a sweep from one side of a jamb and not the other: 22/160 wrong, or the walk-pair test breaks if made
-  strict). The shipped design is a per-sweep **horizon table** (256 azimuths × 7 elevation bands, the minimum hit over each
-  bin, byte-encoded): it never reads a blocked sweep as clear, but marks some truly visible ones blocked when a jamb or a
-  surface is within a fraction of a degree / a few cm of the true ray: **10 / 160 cases fail**. Tried: 128–256 bins,
-  7–12 bands, 8/16-bit distances, minimum or centre ray: 1–10 failures each, never 0, up to ≈ 1 MB. The other 4 P4.2
-  tests pass. Options for the human: keep BVH rays for the selector's line of sight only (P4.2 passes; drops "0 rays"),
-  or accept knife edges in that test (loosening, so not done here).
+- **Selector:** candidates = nearest, 2-ring, active, plus the cell's PVS candidates; line of sight = one exact BVH ray per
+  candidate (human change above). Worst 52 rays per tick over a 1,620-tick sweep-to-sweep walk; P4.2 passes unchanged.
+- **Why the 0-rays goal was dropped:** P4.2's "behind a wall" eyes sit 55 % between neighbouring sweeps, mostly *in
+  doorways*, and the truth is an exact ray with a 5 cm margin. Per-cell line of sight can't match that (a 1 m cell sees a
+  sweep from one side of a jamb and not the other), and per-sweep horizon tables (128–256 azimuths, 7–12 elevation bands,
+  8/16-bit, minimum or centre ray, up to ≈ 1 MB) failed 1–10 of the 160 cases, never 0. Pruning rays to the cell's PVS
+  candidates also broke exactness, so every candidate gets its ray.
 
 ### O9 — Frame pacing
 

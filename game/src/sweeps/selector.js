@@ -1,9 +1,8 @@
-// Sweep selection (PLAN P4.2): pick up to N active sweeps for the player's eye. Pure three.js, no DOM, no rays (O8).
+// Sweep selection (PLAN P4.2): pick up to N active sweeps for the player's eye. Pure three.js + three-mesh-bvh, no DOM.
 // score = distance + blockedM x (line of sight blocked) + otherFloorM x (different floor); lower is better.
-// Candidates and line of sight come from the precomputed visibility (render/pvsFormat.js), with no rays: the candidates
-// are the nearest sweeps, the nearest one's 2-ring neighbours, the active set and the PVS candidates of the eye's walk
-// cell; line of sight is the sweep's horizon table (conservative: a blocked ray reads as blocked), or, for an eye steeper
-// than the table's elevation range, whether the sweep is a candidate of the eye's walk cell (no walk cell: clear).
+// O8: the candidates are the nearest sweeps, the nearest one's 2-ring neighbours, the active set and the PVS candidates of
+// the eye's walk cell (render/pvsFormat.js). Line of sight is an exact BVH ray (decision 2026-12-03: precomputed line of
+// sight can't match exact rays at doorway knife edges, see OPTIMIZATION O8): one per candidate per tick.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { floorIndexAt } from '../player/collision.js';
@@ -11,18 +10,24 @@ import { NO_ROW } from '../render/pvsFormat.js';
 
 /**
  * @param sweeps sweeps.json entries: { i, pos: [x,y,z] (Y-up), floorIndex, neighbors: [i...] } (i = index in the array)
- * @param pvs    parsePvs() result (null: no PVS, every line of sight clear)
+ * @param bvh    MeshBVH of the house (collision geometry) for line-of-sight rays
+ * @param pvs    parsePvs() result (null: no PVS candidates)
  */
-export function createSelector(sweeps, pvs, { n = CONFIG.projection.slots.high, cfg = CONFIG.selection } = {}) {
+export function createSelector(sweeps, bvh, pvs, { n = CONFIG.projection.slots.high, cfg = CONFIG.selection } = {}) {
   const byId = new Map(sweeps.map((s) => [s.i, s]));
   const P = new Map(sweeps.map((s) => [s.i, new THREE.Vector3(...s.pos)]));
+  const ray = new THREE.Ray();
+  const dir = new THREE.Vector3();
   let active = []; // sweep ids, best first
+  let rays = 0; // line-of-sight rays cast so far (tests)
 
   function blocked(id, eye, row, dist) {
     if (dist < 1e-3) return false;
-    if (!pvs) return false;
-    const b = pvs.blocked(id, byId.get(id).pos, eye.x, eye.y, eye.z, cfg.losEpsM);
-    return b ?? (row !== NO_ROW && !pvs.clear(row, id));
+    rays++;
+    dir.subVectors(eye, P.get(id)).divideScalar(dist);
+    ray.origin.copy(P.get(id));
+    ray.direction.copy(dir);
+    return !!bvh.raycastFirst(ray, THREE.DoubleSide, 0, dist - cfg.losEpsM);
   }
 
   function candidates(eye, row) {
@@ -70,5 +75,5 @@ export function createSelector(sweeps, pvs, { n = CONFIG.projection.slots.high, 
     return active.slice();
   }
 
-  return { select, get active() { return active.slice(); }, reset() { active = []; } };
+  return { select, get active() { return active.slice(); }, get rays() { return rays; }, reset() { active = []; } };
 }

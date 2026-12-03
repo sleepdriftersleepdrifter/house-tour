@@ -14,11 +14,6 @@
 //         dilated by one cell: OR-ed with the walk cells it touches (walkable 4-neighbours across the square's border).
 //   "los" bitset over sweeps (by sweeps.json index): the cell's candidate sweeps, those with a clear ray to at least one
 //         eye point or losGridMm grid point of the cell.
-// Per sweep (by sweeps.json index), "horizon": `bins` azimuth bins (bin b covers atan2(dz, dx) in [b, b+1)·2π/bins) for
-// each elevation band between horizon.elEdgesDeg (band-major: entry = band·bins + b): the nearest hit from the sweep's
-// camera over sub-rays spread across the bin and band, log-encoded in a byte (encodeDistance, rounded down; 255 = no hit
-// within maxM). A point is in sight of the sweep if it is nearer than its bin's distance (plus losEpsM): since the value
-// is the minimum over the whole bin, an exact ray that is blocked always reads as blocked.
 // An eye point off the walkable cells uses the nearest walkable walkmap cell within `snapMm`; none = NO_ROW (no culling,
 // every line of sight clear).
 // Bit b of a bitset is byte b >> 3, bit b & 7. Every section is little-endian and starts on a 4-byte boundary.
@@ -51,14 +46,6 @@ export function chunkClusters(chunk, posStep, clusterMm) {
   for (let t = 0; t < n; t++) cluster[t] = id.get(`${raw[2 * t + 1]},${raw[2 * t]}`);
   return { cluster, keys: sorted.map(([cz, cx]) => [cx, cz]) };
 }
-
-/** Horizon distances: metres -> byte (log scale between minM and maxM, rounded down so it never overstates; 255 = none). */
-export function encodeDistance(m, { minM, maxM }) {
-  if (!(m < maxM)) return 255;
-  const u = Math.floor((Math.log(Math.max(m, minM)) - Math.log(minM)) / (Math.log(maxM) - Math.log(minM)) * 255);
-  return Math.min(254, Math.max(0, u));
-}
-export const decodeDistance = (u, { minM, maxM }) => (u === 255 ? Infinity : Math.exp(Math.log(minM) + u / 255 * (Math.log(maxM) - Math.log(minM))));
 
 export const bit = (bytes, offset, b) => (bytes[offset + (b >> 3)] >> (b & 7)) & 1;
 
@@ -111,10 +98,6 @@ export function parsePvs(json, bin, wm) {
   const index = new Uint16Array(ab, sec('index').offset, sec('index').byteLength / 2);
   const vis = new Uint8Array(ab, sec('vis').offset, sec('vis').byteLength);
   const los = new Uint8Array(ab, sec('los').offset, sec('los').byteLength);
-  const horizon = new Uint8Array(ab, sec('horizon').offset, sec('horizon').byteLength);
-  const H = header.horizon, hRow = sec('horizon').rowBytes, D2R = Math.PI / 180;
-  const edges = H.elEdgesDeg.map((e) => e * D2R);
-  const dist = Float64Array.from({ length: 256 }, (_, u) => decodeDistance(u, H));
   const { nx, nz, layers, cellMm, clusters, sweeps } = header;
   const visBytes = sec('vis').rowBytes, losBytes = sec('los').rowBytes;
   const r = cellMm / wm.header.cellMm;
@@ -155,21 +138,5 @@ export function parsePvs(json, bin, wm) {
     visible: (row, c) => bit(vis, row * visBytes, c) === 1,
     /** Sweep `s` is a candidate of row r (a clear ray to some point of the walk cell). */
     clear: (row, s) => bit(los, row * losBytes, s) === 1,
-    /**
-     * Line of sight from sweep s (camera at sp = [x, y, z]) to a point (x, y, z): true = blocked, false = clear, null =
-     * the point is outside the horizon's elevation range (steeper than its outer edges).
-     */
-    blocked(s, sp, x, y, z, epsM) {
-      const dx = x - sp[0], dy = y - sp[1], dz = z - sp[2], rho = Math.hypot(dx, dz), d = Math.hypot(rho, dy);
-      if (d < 1e-3) return false;
-      const el = Math.atan2(dy, rho);
-      if (el < edges[0] || el > edges[edges.length - 1]) return null;
-      let band = 0;
-      while (band < edges.length - 2 && el >= edges[band + 1]) band++;
-      let az = Math.atan2(dz, dx);
-      if (az < 0) az += 2 * Math.PI;
-      const b = Math.min(H.bins - 1, Math.floor(az / (2 * Math.PI) * H.bins));
-      return d - epsM > dist[horizon[s * hRow + band * H.bins + b]];
-    },
   };
 }

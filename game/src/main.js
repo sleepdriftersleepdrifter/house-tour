@@ -196,10 +196,10 @@ async function initProjection() {
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
   const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
   atlasUsers.push(proj.material);
-  // O8: a depth cube draws the PVS of its sweep's walk cell; the selector's line of sight comes from the PVS (no rays).
+  // O8: a depth cube draws the PVS of its sweep's walk cell; the selector adds the PVS candidates of the eye's walk cell.
   const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat,
     beforeRender: (s) => culling.culler?.update(s.pos, eyeLayer({ y: s.pos[1] })) });
-  const selector = createSelector(sweeps, culling.pvs, { n: slots });
+  const selector = createSelector(sweeps, houseBVH, culling.pvs, { n: slots });
   const res = dbg.res ?? '1k';
   proj.setOcclusion(dbg.occlusion !== 0);
   // Blended multi-sweep projection (P4.4): selector -> blender -> slot uniforms.
