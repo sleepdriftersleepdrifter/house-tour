@@ -1,0 +1,86 @@
+{
+ "format": "house-tour-pvs",
+ "version": 1,
+ "generator": "tools/build-pvs.mjs",
+ "frame": "three.js Y-up metres; cell (cx,cz) on layer l covers originMm + (cx,cz)*cellMm on X/Z; index = l*nx*nz + cz*nx + cx",
+ "bin": "pvs.bin",
+ "cellMm": 1000,
+ "snapMm": 300,
+ "originMm": [
+  -15800,
+  -16050
+ ],
+ "nx": 25,
+ "nz": 21,
+ "layers": 2,
+ "clusterMm": 1000,
+ "clusters": 845,
+ "chunkClusters": [
+  57,
+  35,
+  27,
+  96,
+  81,
+  63,
+  49,
+  33,
+  44,
+  49,
+  52,
+  53,
+  63,
+  54,
+  65,
+  24
+ ],
+ "sweeps": 163,
+ "rows": 841,
+ "params": {
+  "samplesPerCluster": 12,
+  "forwardRays": 2000,
+  "rayEpsM": 0.02,
+  "eyeHeights": [
+   1.32,
+   1.6
+  ],
+  "losGridMm": 200,
+  "losEpsM": 0.05,
+  "dilateCells": 1
+ },
+ "sections": [
+  {
+   "name": "index",
+   "type": "uint16",
+   "offset": 0,
+   "byteLength": 2100
+  },
+  {
+   "name": "vis",
+   "type": "bitset",
+   "offset": 2100,
+   "byteLength": 90828,
+   "rowBytes": 108
+  },
+  {
+   "name": "los",
+   "type": "bitset",
+   "offset": 92928,
+   "byteLength": 20184,
+   "rowBytes": 24
+  }
+ ],
+ "binBytes": 113112,
+ "binSha256": "1af9ef44abacfe478cdf57eda7e3072af378b5099b651da98ef7e3dc91b84e20",
+ "houseBinSha256": "02c1e1c690a36746fafd3bee35267319e0c866c9fd8af45b149965c2fdc74051",
+ "walkmapBinSha256": "cae2da240ad673219faf29accbe14a61beeb423ffd3668eaf400100e7286f913",
+ "stats": {
+  "squares": 684,
+  "eyes": 4919,
+  "losEyes": 13588,
+  "touching": 1181,
+  "samples": 18920,
+  "meanVisibleRaw": 0.0988,
+  "meanVisible": 0.1387,
+  "meanCandidates": 8.15
+ }
+}
