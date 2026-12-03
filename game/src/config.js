@@ -83,15 +83,17 @@ export const CONFIG = {
   // O9 frame pacing (render/pacer.js, render/adaptiveScale.js). uploadBytesPerFrame: texture bytes (panorama + atlas tiles,
   // 1 MB each) uploaded per frame, per preset; the queue also stops after uploadSliceMs of a frame. frameBudgetMs: the frame
   // time target of the adaptive render scale (EMA weight emaAlpha; over it for scaleDownAfterMs of rendering -> one
-  // scaleStep down, to minScale; under it for scaleUpAfterMs -> one step up) and the per-frame main-thread work budget.
+  // scaleStep down, to minScale; under it for scaleUpAfterMs -> one step up; a level left for being over budget is not
+  // re-entered for scaleRetryMs of rendering) and the per-frame main-thread work budget.
   // maxDpr caps the pixel ratio per preset. MSAA is off on Low (no replacement: OPTIMIZATION §6). reserve2k: spare 2k cubes
   // allocated before `ready` where 2k is used, then 1k spares up to the tile budget; depth cubes likewise fill their LRU
-  // (sweeps/tileLoader.js and render/depthCubes.js recycle storage instead of reallocating it).
+  // (sweeps/tileLoader.js and render/depthCubes.js recycle storage instead of reallocating it). depthTrisPerFrame: a
+  // depth-cube face is drawn over several frames in slices of at most this many triangles (one face per frame at most).
   perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 8,
     uploadBytesPerFrame: { low: 1048576, medium: 1048576, high: 1048576 },
-    frameBudgetMs: 20, emaAlpha: 0.1, scaleDownAfterMs: 1000, scaleUpAfterMs: 3000, minScale: 0.5, scaleStep: 0.125,
+    frameBudgetMs: 20, emaAlpha: 0.1, scaleDownAfterMs: 1000, scaleUpAfterMs: 3000, scaleRetryMs: 30000, minScale: 0.5, scaleStep: 0.125,
     maxDpr: { low: 1.5, medium: 2, high: 2 }, msaa: { low: false, medium: true, high: true },
-    reserve2k: 1 },
+    reserve2k: 1, depthTrisPerFrame: 15000 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {

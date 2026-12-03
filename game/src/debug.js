@@ -65,7 +65,7 @@ export function installDebug(ctx, dbg) {
     }),
     get tiles() { return ctx.tiles; },
     // O9 frame pacing: per-frame main-thread work and upload stats (reset() starts a new measurement), adaptive scale.
-    pacing: ctx.pacer ? { stats: () => ctx.pacer.stats(), reset: () => ctx.pacer.reset() } : null,
+    pacing: ctx.pacer ? { stats: () => ctx.pacer.stats(), reset: () => ctx.pacer.reset(), log: () => ctx.pacer.log() } : null,
     scale: () => ctx.scaler?.state() ?? null,
     setCamera,
     getPlayer: () => (ctx.player

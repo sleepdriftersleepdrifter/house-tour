@@ -40,6 +40,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, CONFIG.perf.maxDpr[preset]));
 // walking scales the pixel ratio by the measured frame time (render/adaptiveScale.js; still test frames keep a fixed one).
 const pacer = createPacer({ bytesPerFrame: CONFIG.perf.uploadBytesPerFrame[preset] });
 const scaler = dbg.freeze || dbg.adaptive === 0 ? null : createAdaptiveScale({ dpr: devicePixelRatio, maxDpr: CONFIG.perf.maxDpr[preset] });
+if (scaler) renderer.setPixelRatio(scaler.pixelRatio);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -199,7 +200,7 @@ if (!dbg.freeze) {
     }
     drewLast = draw;
     last = now;
-    pacer.track(now, performance.now() - t0);
+    pacer.track(now, performance.now() - t0, draw ? 'd' : '');
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -227,7 +228,7 @@ async function initProjection() {
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
   const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
   atlasUsers.push(proj.material);
-  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat, pacer });
+  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat, pacer, meshes: () => meshes });
   const selector = createSelector(sweeps, houseBVH, { n: slots });
   const res = dbg.res ?? '1k';
   proj.setOcclusion(dbg.occlusion !== 0);
@@ -242,7 +243,7 @@ async function initProjection() {
   const setMeshtex = (on) => { for (const m of meshes) m.material = on ? house.meshtex : proj.material; };
   passes.prepass = createDepthPrepass({
     renderer, scene, camera, meshtex: house.meshtex, projection: proj.material,
-    mainMaterial: () => meshes[0]?.material, enabled: CONFIG.perf.depthPrepass,
+    mainMaterial: () => meshes[0]?.material, enabled: CONFIG.perf.depthPrepass && !scaler?.lean,
   });
   const aim = (yaw, pitch) => camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ');
   // Single sweep, camera at its centre (P4.1).
@@ -313,6 +314,14 @@ async function initProjection() {
   await compileHeld(scene, camera);
   await depths.compileAsync(meshes[0], camera);
   depths.warm();
+  // ... and the main pass's programs, with and without the pre-pass (the adaptive scale switches it): one scissored pixel.
+  const scissor = renderer.getScissorTest(), wasPrepass = passes.prepass.enabled;
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, 1, 1);
+  passes.prepass.enabled = true;
+  passes.prepass.render();
+  passes.prepass.enabled = wasPrepass;
+  renderer.setScissorTest(scissor);
   if (!dbg.freeze) depths.reserve();
   passes.hold--;
   passes.missed = false;

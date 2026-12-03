@@ -53,9 +53,10 @@ export function chooseDepthFormat(renderer, force) {
  * @param size     cube face size (CONFIG.depth.size[preset])
  * @param format   'float' | 'rgba8'
  * @param pacer    O9 (render/pacer.js): `request()` renders one face per frame through it
+ * @param meshes   O9: () => the house chunks; with it a face is split over frames in slices of <= trisPerFrame triangles
  * `get(sweep)` -> the sweep's depth cube texture (rendered on a miss). `keep` ids are never evicted (the active set).
  */
-export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, pacer = null }) {
+export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, pacer = null, meshes = null, trisPerFrame = CONFIG.perf.depthTrisPerFrame }) {
   const packed = format === 'rgba8';
   const material = new THREE.ShaderMaterial({
     name: 'DepthDistance', vertexShader, side: THREE.DoubleSide,
@@ -69,7 +70,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   let recycling = null;
   const lru = createLRU({ budgetBytes: budgetMB * 1048576, onEvict: (_k, rt) => { if (recycling) recycling.push(rt); else rt.dispose(); } });
   const isSpare = (k) => typeof k === 'string';
-  let renders = 0, faces = 0;
+  let renders = 0, faces = 0, steps = 0;
   const jobs = new Map(); // sweep id -> { sweep, rt, cam, face, resolve, promise, keep } (O9: rendered one face per frame)
 
   const newTarget = (n = size) => new THREE.WebGLCubeRenderTarget(n, {
@@ -96,23 +97,58 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   }
 
   /** Render face `job.face` of the job's cube (the same six renders CubeCamera.update does, one at a time). */
-  function renderFace(job) {
+  // O9: the house chunks of a face, split into slices of at most `trisPerFrame` triangles (a slice = one step). Software GL
+  // is vertex-bound here, so a face is cheaper per frame only with fewer triangles, not fewer pixels.
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
+  const trisOf = (m) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+  function slices(cam) {
+    if (!meshes) return [null];
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const out = [];
+    let cur = [], tris = 0;
+    for (const m of meshes()) {
+      if (!frustum.intersectsObject(m)) continue;
+      const t = trisOf(m);
+      if (cur.length && tris + t > trisPerFrame) { out.push(cur); cur = []; tris = 0; }
+      cur.push(m); tris += t;
+    }
+    out.push(cur); // an empty face still gets its clear
+    return out;
+  }
+
+  /** One slice of face `job.face` (the whole face when `whole`); the face advances after its last slice. */
+  function renderFace(job, whole = false) {
     const { rt, cam, sweep } = job;
+    const view = cam.children[job.face];
+    job.slices ??= whole ? [null] : slices(view);
+    const part = job.slices[job.slice ?? 0];
     material.uniforms.origin.value.fromArray(sweep.pos);
     const { background, overrideMaterial } = scene;
     const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
     const target = renderer.getRenderTarget(), cubeFace = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
     scene.background = null; scene.overrideMaterial = material;
     renderer.setClearColor(0x000000, 0); // 0 = no geometry in that direction (never occludes)
+    const autoClear = renderer.autoClear;
+    const hidden = part ? meshes().filter((m) => m.visible && !part.includes(m)) : [];
+    for (const m of hidden) m.visible = false;
     try {
       renderer.setRenderTarget(rt, job.face);
-      renderer.render(scene, cam.children[job.face]);
+      renderer.autoClear = !job.slice; // the first slice clears; later ones add to the same colour/depth
+      renderer.render(scene, view);
     } finally {
+      for (const m of hidden) m.visible = true;
+      renderer.autoClear = autoClear;
       renderer.setRenderTarget(target, cubeFace, mip);
       scene.background = background; scene.overrideMaterial = overrideMaterial;
       renderer.setClearColor(clear, alpha);
     }
+    job.slice = (job.slice ?? 0) + 1;
+    steps++;
+    if (job.slice < job.slices.length) return;
     job.face++;
+    job.slice = 0;
+    job.slices = null;
     faces++;
   }
 
@@ -125,14 +161,14 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
 
   function renderCube(sweep) {
     const job = newJob(sweep);
-    while (job.face < 6) renderFace(job);
+    while (job.face < 6) renderFace(job, true);
     return job.rt;
   }
 
   // O9: one face of the oldest queued cube per frame; the cube's promise resolves after its sixth face.
   const step = () => {
     const job = jobs.values().next().value;
-    if (!job) return false;
+    if (!job) return null; // nothing to do (the pacer tells idle from done)
     renderFace(job);
     if (job.face === 6) { jobs.delete(job.sweep.i); finish(job, job.keep); job.resolve(job.rt.texture); }
     return jobs.size > 0;
@@ -147,7 +183,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       if (hit) return hit.texture;
       const job = jobs.get(sweep.i);
       if (job) {
-        while (job.face < 6) renderFace(job);
+        while (job.face < 6) renderFace(job, true);
         jobs.delete(sweep.i);
         finish(job, keep);
         job.resolve(job.rt.texture);
@@ -191,7 +227,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
     /** Precompile the depth program before `ready` (O9): render one face of a 1 px cube, so the link stall happens now. */
     warm() {
       const job = newJob({ pos: [0, 0, 0] }, newTarget(1));
-      renderFace(job);
+      renderFace(job, true);
       job.rt.dispose();
     },
     /** O9: fill the LRU budget with spare targets now (before `ready`), each set up and cleared once. */
@@ -207,7 +243,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       renderer.setClearColor(clear, alpha);
     },
     queued: () => jobs.size,
-    stats: () => ({ ...lru.stats(), spares: lru.keys().filter(isSpare).length, renders, faces, queued: jobs.size, format, size }),
+    stats: () => ({ ...lru.stats(), spares: lru.keys().filter(isSpare).length, renders, faces, steps, queued: jobs.size, format, size }),
     /** Free every cached cube (tests: the texture count must return to its baseline). */
     dispose() {
       for (const k of lru.keys()) { lru.peek(k).dispose(); lru.delete(k); }

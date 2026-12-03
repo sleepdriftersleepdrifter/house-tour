@@ -17,10 +17,12 @@ export function createPacer({
   raf = (f) => requestAnimationFrame(f), now = () => performance.now(),
 } = {}) {
   const queue = []; // { bytes, run, priority, resolve, reject } sorted by priority (0 first), FIFO within one
-  const steppers = new Set(); // () => boolean: does one unit of work, returns true while it has more
+  const steppers = new Set(); // () => true (did work, has more) / false (did its last) / null (nothing to do)
   let scheduled = false;
   const st = { frames: 0, maxMs: 0, over: 0, uploads: 0, uploadBytes: 0, maxUploadBytes: 0, worst: [] };
-  let cur = { ts: null, ms: 0 };
+  let cur = { ts: null, ms: 0, tags: '' };
+  const log = []; // the last LOG frames: [rAF timestamp, work ms, tags] (tags: 'd' drew, 'f' depth face, 'u' upload)
+  const LOG = 1200;
 
   const close = () => {
     if (cur.ts === null) return;
@@ -29,11 +31,14 @@ export function createPacer({
     if (cur.ms > budgetMs) st.over++;
     st.worst.push(Math.round(cur.ms * 10) / 10);
     st.worst.sort((a, b) => b - a).splice(5);
+    log.push([Math.round(cur.ts * 10) / 10, Math.round(cur.ms * 10) / 10, cur.tags]);
+    if (log.length > LOG) log.shift();
   };
   /** Add `ms` of main-thread work to the frame with rAF timestamp `ts`. */
-  function track(ts, ms) {
-    if (ts !== cur.ts) { close(); cur = { ts, ms: 0 }; }
+  function track(ts, ms, tags = '') {
+    if (ts !== cur.ts) { close(); cur = { ts, ms: 0, tags: '' }; }
     cur.ms += ms;
+    cur.tags += tags;
   }
 
   function schedule() {
@@ -45,8 +50,8 @@ export function createPacer({
   function frame(ts) {
     scheduled = false;
     const t0 = now();
-    let busy = false;
-    for (const s of steppers) if (s()) busy = true;
+    let busy = false, tags = '';
+    for (const s of steppers) { const r = s(); if (r === true) busy = true; if (r != null) tags += 'f'; }
     let bytes = 0;
     while (queue.length) {
       const u = queue[0];
@@ -57,7 +62,8 @@ export function createPacer({
       try { u.resolve(u.run()); } catch (e) { u.reject(e); }
     }
     if (bytes) { st.uploads++; st.uploadBytes += bytes; st.maxUploadBytes = Math.max(st.maxUploadBytes, bytes); }
-    track(ts, now() - t0);
+    if (bytes) tags += 'u';
+    track(ts, now() - t0, tags);
     if (busy || queue.length) schedule();
   }
 
@@ -89,7 +95,9 @@ export function createPacer({
       }
       return s;
     },
-    reset() { cur = { ts: null, ms: 0 }; Object.assign(st, { frames: 0, maxMs: 0, over: 0, uploads: 0, uploadBytes: 0, maxUploadBytes: 0, worst: [] }); },
+    /** The per-frame log (debugging / test reports). */
+    log: () => log.slice(),
+    reset() { log.length = 0; cur = { ts: null, ms: 0, tags: '' }; Object.assign(st, { frames: 0, maxMs: 0, over: 0, uploads: 0, uploadBytes: 0, maxUploadBytes: 0, worst: [] }); },
     get queued() { return queue.length; },
   };
 }
