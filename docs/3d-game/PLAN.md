@@ -210,6 +210,22 @@ Everything needed is already in the repo. No modelling and no new downloads.
 - Floor 0 has 104 sweeps and floor 1 has 67. 163 are `aligned` and 8 are `unaligned` (those 8 get excluded).
 - Sweep extents: x −19.5…11.9, y −6.8…15.8, z 1.3…4.7 (metres).
 
+**What the game ships now (after the optimization phase, details in [OPTIMIZATION.md](OPTIMIZATION.md))**
+
+- **Mesh:** `data/house.json` + `house.bin` (`render/houseFormat.js`, built by `tools/build-house.mjs`): quantized positions/UVs on the
+  DAM's own grids (lossless), pre-chunked, one material over a texture array. 7 / 2 / 9 draw calls at the O1 poses (was 81 / 21 / 169);
+  `house.bin` 2.36 MB (was 6.6 MB). The Matterport textures are the source only; `house.gltf` is gone.
+- **Collision:** offline `tools/build-walkmap.mjs` → `data/walkmap.bin` + `walkmap.json` (5 cm height field per floor layer, SDF, stair/ledge flags).
+  The runtime walker (`player/walker.js`) slides on the SDF and follows the height field; the capsule body is deleted. Furniture blocks;
+  only stairs and real steps are climbable. `step` costs 0.0004 ms. The collision BVH still serves ray queries (`collision.js`), built in a worker.
+- **Visibility:** offline `tools/build-pvs.mjs` → `data/pvs.json` + `pvs.bin` (1 m walk cells × 845 triangle clusters, plus sweep candidates).
+  Runtime draws frustum ∩ PVS: at the O1 poses 0.47 / 0.11 / 0.21 of the frustum-only triangles, with no visible popping (SSIM ≥ 0.995).
+  `?pvs=0` turns it off. A depth pre-pass (`CONFIG.perf.depthPrepass`) takes overdraw to ≈ 1.0.
+- **Frame pacing / streaming:** `render/pacer.js` queues texture uploads under a per-frame byte and time budget (4 MB; Low 2 MB), depth cubes
+  render one face (≤ 10k triangles) per frame, GPU storage is allocated before `ready`, and render scale adapts per preset.
+  Load fetches run in parallel; the 512 px atlases gate `ready` and full-resolution tiles stream in after it (Low never starts that).
+  The shipped site fetches about 3.7 MB before `ready`. Under software GL the walk's long-task counts are report-only.
+
 **Reference code in `showcase.js`**
 
 | Line | What's there |

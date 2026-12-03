@@ -13,3 +13,8 @@ The GitHub Pages site opens straight into the 3D walkthrough. The original Matte
 
 We're turning this into a free-roam 3D walkthrough (WASD + mouse look) on the real scanned geometry, with the original panoramas projection-mapped onto the walls.
 See the plan, diagrams and status board in **[docs/3d-game/PLAN.md](docs/3d-game/PLAN.md)**. The next phase (collision fixes and performance) is in **[docs/3d-game/OPTIMIZATION.md](docs/3d-game/OPTIMIZATION.md)**. Agents start with [CLAUDE.md](CLAUDE.md).
+
+### How it works now
+Quantized, pre-chunked mesh (`house.bin`, one texture array) with a precomputed visibility set (PVS) per walk cell. Collision is an offline
+walkmap (height field + SDF) with a small runtime walker. Panoramas stream under a per-frame upload budget. The built site is committed at the repo
+root (`cd game && npm run build`). Details: [docs/3d-game/PLAN.md](docs/3d-game/PLAN.md) §2.
