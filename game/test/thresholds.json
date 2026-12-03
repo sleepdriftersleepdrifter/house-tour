@@ -166,5 +166,14 @@
   "O7": {
     "overdrawMax": 1.05,
     "imageDiffFracMax": 0
+  },
+  "O8": {
+    "trianglesFractionMax": 0.5,
+    "ssimMin": 0.995,
+    "stepM": 0.05,
+    "conservativeRays": 4000,
+    "missedHitFractionMax": 0.0001,
+    "reproRows": 40,
+    "selectorRaysPerTickMax": 52
   }
 }

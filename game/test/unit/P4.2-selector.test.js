@@ -6,14 +6,15 @@ import { createBVH } from '../../src/player/collision.js';
 import { createSelector } from '../../src/sweeps/selector.js';
 import { CONFIG } from '../../src/config.js';
 import thresholds from '../thresholds.json';
-import { loadHouseGeometry } from './_house.js';
+import { loadHouseGeometry, loadPvsData } from './_house.js';
 
 const T = thresholds['P4.2'];
 const bvh = createBVH(loadHouseGeometry());
 const sweeps = JSON.parse(fs.readFileSync(new URL('../../public/data/sweeps.json', import.meta.url), 'utf8')).sweeps;
 const pos = (s) => new THREE.Vector3(...s.pos);
 const CONFIG_NS = [CONFIG.projection.slots.low, CONFIG.projection.slots.medium];
-const mk = (n = T.n) => createSelector(sweeps, bvh, { n });
+const pvs = loadPvsData();
+const mk = (n = T.n) => createSelector(sweeps, bvh, pvs, { n }); // O8: candidates pruned by the PVS, exact rays for the rest
 
 const isBlocked = (a, eye) => {
   const d = a.distanceTo(eye);

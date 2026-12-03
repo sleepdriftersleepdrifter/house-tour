@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { mpToThreePos } from '../../../tools/lib/coords.mjs';
 import { decodeHouse, mergeWorld } from '../../src/render/houseFormat.js';
+import { parsePvs } from '../../src/render/pvsFormat.js';
+import { parseWalkmap } from '../../src/player/walkmap.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const data = path.join(root, 'game/public/data');
@@ -23,6 +25,16 @@ export function loadHouseGeometry() {
   geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   return geo;
+}
+
+/** The walkmap (data/walkmap.json + walkmap.bin) as the runtime parses it (player/walkmap.js). */
+export function loadWalkmapData() {
+  return parseWalkmap(fs.readFileSync(path.join(data, 'walkmap.json'), 'utf8'), fs.readFileSync(path.join(data, 'walkmap.bin')));
+}
+
+/** The precomputed visibility (O8: data/pvs.json + pvs.bin) on the walkmap, parsed. */
+export function loadPvsData(wm = loadWalkmapData()) {
+  return parsePvs(fs.readFileSync(path.join(data, 'pvs.json'), 'utf8'), fs.readFileSync(path.join(data, 'pvs.bin')), wm);
 }
 
 export function loadSweeps() {
