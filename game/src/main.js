@@ -16,6 +16,7 @@ import { createDepthCubes, chooseDepthFormat } from './render/depthCubes.js';
 import { createDepthPrepass } from './render/depthPrepass.js';
 import { createPacer } from './render/pacer.js';
 import { createAdaptiveScale } from './render/adaptiveScale.js';
+import { loadPvs, createPvsCuller, eyeLayer } from './render/pvs.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
@@ -66,9 +67,11 @@ if (dbg.freeze) {
 // have no loop and draw at once.
 const passes = { prepass: null, hold: 0, missed: false, dirty: false, inTick: false };
 const frame = { calls: 0, triangles: 0, passes: 1 };
+const culling = { pvs: null, culler: null, depth: null }; // O8: precomputed visibility (render/pvs.js), set up by loadHouse
 const render = () => {
   if (!dbg.freeze && !passes.inTick) { passes.dirty = true; return; }
   if (passes.hold > 0) { passes.missed = true; return; }
+  culling.culler?.update(camera.position, eyeLayer(camera.position, eyeHeight()), camera);
   if (passes.prepass) passes.prepass.render();
   else renderer.render(scene, camera);
   frame.calls = renderer.info.render.calls;
@@ -118,7 +121,7 @@ let houseBVH = null;
 // O10: the 512 px whole atlases gate `ready`; the full-resolution tiles (CONFIG.meshTexture[preset]) stream in after it into
 // a second array that replaces the first (`house.detail` resolves once it has). Low keeps the 512 px array for good.
 const setAtlas = (tex) => { house.atlas = tex; for (const m of atlasUsers) m.uniforms.meshMap.value = tex; };
-async function loadHouse(walkmapP) {
+async function loadHouse(walkmapP, pvsP) {
   const houseUrl = new URL(CONFIG.viewer.houseUrl, location.href).href;
   const data = await fetchHouse(houseUrl);
   performance.mark('o10:house-fetched');
@@ -135,6 +138,31 @@ async function loadHouse(walkmapP) {
   const bvhP = wantBVH ? createBVHAsync(buildCollisionGeometry(root)) : null;
   setAtlas(await loadAtlasArray(renderer, data.layers, null, houseUrl, { pacer }));
   performance.mark('o10:atlas-low');
+  // O8: cull with the PVS (after the collision geometry is flattened: the culler swaps in its own index arrays).
+  culling.pvs = await pvsP;
+  if (culling.pvs) {
+    // O9: the depth cubes' chunks: the same vertex buffers, a copy of each full index (taken before either culler starts).
+    const depthMeshes = meshes.map((m) => {
+      const g = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(m.geometry.attributes)) g.setAttribute(name, attr);
+      g.setIndex(new THREE.BufferAttribute(m.geometry.index.array.slice(), 1));
+      g.boundingBox = m.geometry.boundingBox; g.boundingSphere = m.geometry.boundingSphere;
+      const d = new THREE.Mesh(g, m.material);
+      d.name = `${m.name}:depth`; d.position.copy(m.position); d.scale.copy(m.scale);
+      return d;
+    });
+    const depthScene = new THREE.Scene();
+    depthScene.add(...depthMeshes);
+    culling.culler = createPvsCuller({ house: data, meshes, pvs: culling.pvs });
+    culling.depth = { scene: depthScene, meshes: depthMeshes, culler: createPvsCuller({ house: data, meshes: depthMeshes, pvs: culling.pvs }) };
+    const cullers = [culling.culler, culling.depth.culler];
+    if (dbg.pvs === 0) for (const c of cullers) c.hold();
+    window.__game.pvs = {
+      stats: () => culling.culler.stats(),
+      /** Culling on/off without reloading (off = frustum only). Depth cubes already rendered keep what they drew. */
+      setEnabled: (on) => { for (const c of cullers) { if (on) c.release(); else c.hold(); } render(); },
+    };
+  }
   const level = CONFIG.meshTexture[preset];
   if (level) {
     // O9: the detail array's storage is allocated (and cleared) now; only its uploads come after `ready`.
@@ -241,8 +269,14 @@ async function initProjection() {
   const depthFormat = chooseDepthFormat(renderer, dbg.depthFormat);
   const proj = createProjectionMaterial({ slots, depthFormat, meshMap: house.atlas, uvStep: house.uvStep });
   atlasUsers.push(proj.material);
-  const depths = createDepthCubes({ renderer, scene, size: CONFIG.depth.size[preset], format: depthFormat, pacer, meshes: () => meshes });
-  const selector = createSelector(sweeps, houseBVH, { n: slots });
+  // O8: a depth cube draws the PVS of its sweep's walk cell; the selector adds the PVS candidates of the eye's walk cell.
+  // O9: depth cubes draw their own copy of the chunks (culling.depth: shared vertex buffers, own index buffers and culler),
+  // so a cube rendered over several frames doesn't re-cull the game frame's chunks back and forth.
+  const dc = culling.depth;
+  const depths = createDepthCubes({ renderer, scene: dc?.scene ?? scene, size: CONFIG.depth.size[preset], format: depthFormat, pacer,
+    meshes: dc ? () => dc.meshes : () => meshes,
+    beforeRender: (s) => (dc ? dc.culler : culling.culler)?.update(s.pos, eyeLayer({ y: s.pos[1] })) });
+  const selector = createSelector(sweeps, houseBVH, culling.pvs, { n: slots });
   const res = dbg.res ?? '1k';
   proj.setOcclusion(dbg.occlusion !== 0);
   // Blended multi-sweep projection (P4.4): selector -> blender -> slot uniforms.
@@ -373,7 +407,13 @@ async function initProjection() {
     setPrepass: (on) => { passes.prepass.enabled = on; render(); },
     prepassActive: () => passes.prepass.active,
     overdraw: (opts) => passes.prepass.countOverdraw(opts),
-    calibrate: async (opts) => (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts),
+    calibrate: async (opts) => {
+      const held = culling.culler?.held;
+      culling.culler?.hold(); // calibration renders from sweeps through renderer.render: draw everything
+      try {
+        return await (await import('./render/calibrate.js')).runCalibration({ renderer, scene, camera, tiles, sweeps, proj, setMeshtex }, opts);
+      } finally { if (!held) culling.culler?.release(); }
+    },
   };
 }
 
@@ -397,10 +437,15 @@ async function init() {
   const walkmapP = !dbg.freeze
     ? loadWalkmap().catch((e) => { console.warn('walkmap failed, walking without collision:', e); return null; })
     : Promise.resolve(null);
+  // O8: the PVS works on the walkmap's walk cells, so frozen frames (no walker) load the walkmap for it too.
+  const pvsP = CONFIG.pvs.enabled && dbg.mode !== 'skybox'
+    ? loadPvs(CONFIG.pvs.url, walkmapP.then((wm) => wm ?? loadWalkmap()))
+      .catch((e) => { console.warn('pvs failed, culling by frustum only:', e); return null; })
+    : Promise.resolve(null);
   const spawnsP = dbg.freeze || dbg.mode === 'skybox' ? null : loadSpawns();
   spawnsP?.catch(() => {}); // awaited below; this only keeps an early failure from being reported as unhandled
   if (dbg.mode === 'skybox') { await initTiles(); return initSkybox(); }
-  await Promise.all([initTiles(), loadHouse(walkmapP), touchSetup]);
+  await Promise.all([initTiles(), loadHouse(walkmapP, pvsP), touchSetup]);
   performance.mark('o10:house-loaded');
   if (dbg.mode === 'projection') await initProjection();
   performance.mark('o10:projection');

@@ -54,9 +54,10 @@ export function chooseDepthFormat(renderer, force) {
  * @param format   'float' | 'rgba8'
  * @param pacer    O9 (render/pacer.js): `request()` renders one face per frame through it
  * @param meshes   O9: () => the house chunks; with it a face is split over frames in slices of <= trisPerFrame triangles
+ * @param beforeRender (sweep) => void, called right before each render for a cube (O8: cull to the sweep's PVS)
  * `get(sweep)` -> the sweep's depth cube texture (rendered on a miss). `keep` ids are never evicted (the active set).
  */
-export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, pacer = null, meshes = null, trisPerFrame = CONFIG.perf.depthTrisPerFrame }) {
+export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.high, format = 'float', budgetMB = CONFIG.depth.lruMB, pacer = null, meshes = null, trisPerFrame = CONFIG.perf.depthTrisPerFrame, beforeRender = null }) {
   const packed = format === 'rgba8';
   const material = new THREE.ShaderMaterial({
     name: 'DepthDistance', vertexShader, side: THREE.DoubleSide,
@@ -100,7 +101,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   // O9: the house chunks of a face, split into slices of at most `trisPerFrame` triangles (a slice = one step). Software GL
   // is vertex-bound here, so a face is cheaper per frame only with fewer triangles, not fewer pixels.
   const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
-  const trisOf = (m) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+  const trisOf = (m) => Math.min(m.geometry.drawRange.count, m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
   function slices(cam) {
     if (!meshes) return [null];
     cam.updateMatrixWorld();
@@ -108,7 +109,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
     const out = [];
     let cur = [], tris = 0;
     for (const m of meshes()) {
-      if (!frustum.intersectsObject(m)) continue;
+      if (!m.visible || !frustum.intersectsObject(m)) continue; // culled to the PVS (O8) or outside the face
       const t = trisOf(m);
       if (cur.length && tris + t > trisPerFrame) { out.push(cur); cur = []; tris = 0; }
       cur.push(m); tris += t;
@@ -121,6 +122,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   function renderFace(job, whole = false) {
     const { rt, cam, sweep } = job;
     const view = cam.children[job.face];
+    beforeRender?.(sweep); // O8: the sweep's PVS (cheap when it is already applied)
     job.slices ??= whole ? [null] : slices(view);
     const part = job.slices[job.slice ?? 0];
     material.uniforms.origin.value.fromArray(sweep.pos);
