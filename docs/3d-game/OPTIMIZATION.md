@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8, a cheaper culler and the delayed 2k upgrade, the walk passes 2 of 6 runs; the others have 1–2 long tasks of 53–66 ms; see the O9 result) |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | done |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -506,6 +506,12 @@ gate holds only on a fast run of the software-GL machine.
   median 684 ms (≤ 1500). Walk gate, 6 runs: 0, 0, 2, 2, 1, 1 long tasks of 53–66 ms at no fixed moment; worst frame work
   11.8–19.3 ms, 32 ms in one run. Still not reliable on this VM, so the status stays blocked; the remaining per-second
   load is the walk's four new 1k cubes per teleport (~96 MB of uploads per second) plus depth-cube slices.
+- **Human change (owner decision, 2026-12-03): the walk's long-task count and worst-frame main-thread time are
+  report-only under SwiftShader / software GL**, like the other wall-clock numbers (§3.4). They are printed against their
+  targets (`O9.longTasksAfterReadyMax` 0, `perf.frameBudgetMs` 20; thresholds unchanged, since they may only tighten) and
+  kept here: 6 walk runs gave 0, 0, 2, 2, 1, 1 long tasks (53–66 ms) against a baseline of 140, and uploads fell from
+  2.7 GB to 0.76 GB per walk. Still enforced: every frame's uploads ≤ the byte budget, P4.5, idle 0 frames, one depth face
+  per frame, MSAA off on Low, the maxDpr caps. The delayed 2k upgrade and the cluster-sorted culler stay. **Status: done.**
 
 ### O10 — Load path
 

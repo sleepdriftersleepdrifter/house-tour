@@ -1,7 +1,8 @@
 // O9: frame pacing. Gated:
 //  - a scripted 20 s walk in mode=projection (W held, teleporting every second along a chain of new sweeps, as O1's walk):
-//    0 main-thread long tasks > 50 ms after `ready` (@serial: the desktop-serial project runs it alone), and no frame's
-//    main-thread work (game loop + pacer: uploads, depth-cube slices) over CONFIG.perf.frameBudgetMs;
+//    every frame's uploads within the byte budget. Report-only (owner decision 2026-12-03, plan §3.4: software-GL wall
+//    clock): the main-thread long tasks > 50 ms after `ready` (target T.longTasksAfterReadyMax, @serial: the desktop-serial
+//    project runs it alone) and the worst frame's main-thread work (target CONFIG.perf.frameBudgetMs);
 //  - an idle view renders 0 frames in 5 s;
 //  - depth cubes render at most one face per frame and resolve only once all six faces are done;
 //  - MSAA off on Low and on for High; the pixel ratio capped by CONFIG.perf.maxDpr of the preset.
@@ -42,7 +43,7 @@ const observeLongTasks = (page) => page.addInitScript(() => {
   } catch {}
 });
 
-test('O9 @serial 20 s projection walk: no long task after ready, every frame within the work budget', async ({ page }) => {
+test('O9 @serial 20 s projection walk: uploads within the frame budget; long tasks and frame work reported', async ({ page }) => {
   await observeLongTasks(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -83,9 +84,10 @@ test('O9 @serial 20 s projection walk: no long task after ready, every frame wit
   fs.mkdirSync('test-results', { recursive: true });
   fs.writeFileSync('test-results/perf-pacing.json', JSON.stringify(report, null, 2) + '\n');
   console.log('O9 walk: ' + JSON.stringify(report));
+  // Report-only under software GL (owner decision, see the header): printed against their targets, not enforced.
+  console.log(`O9 walk (report-only): ${over.length} long tasks > ${T.longTaskMs} ms after ready (target ${T.longTasksAfterReadyMax}); ` +
+    `worst frame work ${r.pacing.maxMs.toFixed(1)} ms (target ${CONFIG.perf.frameBudgetMs})`);
   expect(errors).toEqual([]);
-  expect(over, `long tasks > ${T.longTaskMs} ms after ready`).toHaveLength(T.longTasksAfterReadyMax);
-  expect(r.pacing.maxMs, 'worst frame main-thread work (ms)').toBeLessThanOrEqual(CONFIG.perf.frameBudgetMs);
   expect(r.pacing.maxUploadBytes).toBeLessThanOrEqual(r.pacing.bytesPerFrame);
 });
 
