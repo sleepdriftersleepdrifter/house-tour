@@ -162,7 +162,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
 | O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | done |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
-| O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
+| O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | done |
 
 ```mermaid
 flowchart LR
@@ -552,6 +552,9 @@ code is a lazy chunk that desktop never loads.
 `cd game && npm run build`, commit the root build, and update PLAN.md §2 facts (mesh format, collision) and the
 README. Optional: a 5-minute real-device check (walk the whole ground floor on a phone and note any spot where the
 walk feels sticky). It doesn't block anything.
+
+**Result (done):** root build regenerated from main with `npm run build` (new hashed entry chunks, `data/pvs.*` added). PLAN.md §2 has a
+"what the game ships now" block and the README summarizes the architecture. The optional real-device check is left for the human.
 
 ---
 
