@@ -405,18 +405,21 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
 - P4.2 selector tests pass, and the selector does 0 BVH rays per tick.
 
 **Result (blocked on the P4.2 item; everything else is in):** `tools/build-pvs.mjs` → `data/pvs.json` + `pvs.bin`
-(format: `game/src/render/pvsFormat.js`, ≈ 405 KB, ≈ 2.5 min on 4 workers). Rows are *walk cells*: the connected walkable
+(format: `game/src/render/pvsFormat.js`, ≈ 405 KB, ≈ 3.5 min on 4 workers). Rows are *walk cells*: the connected walkable
 parts of each 1 m square per layer (a wall through a square splits it; the runtime recomputes the components from the
 walkmap, so no label map ships). Visibility is per **1 m cluster of triangles inside each chunk** (845 clusters; the
-runtime recomputes them from house.bin's integer grid), dilated by one cell along the walk graph. Runtime
+runtime recomputes them from house.bin's integer grid): a cluster is visible if a ray from an eye point reaches one of
+its sample points, or a forward ray (2000 directions from every point of a 0.2 m grid of the cell) hits it first; then
+dilated by one cell along the walk graph. Runtime
 (`render/pvs.js`): frustum ∩ PVS per cluster; each chunk draws from a dynamic index holding only its visible clusters
 (rewritten only when that set changes), so draw calls never grow. Depth cubes cull to their sweep's cell (no frustum).
 `?pvs=0` / `__game.pvs.setEnabled(false)` = frustum only. The selector takes its candidates (nearest, 2-ring, active, plus
 the cell's PVS candidates) and its line of sight from the PVS: no BVH rays (unit-tested with a spy on every MeshBVH query).
-- **Triangles at the O1 poses** (both passes of the pre-pass), frustum only → frustum ∩ PVS: sweep0 118,596 → 53,836
-  (0.454), upstairs 40,484 → 4,340 (0.107), stairs 157,726 → 30,652 (0.194). Draw calls 14 / 4 / 18 → 14 / 2 / 6.
-- **Conservative:** from every sweep camera, 434 of 649,499 dense-ray hits (0.07 %) land in a cluster outside the row
-  (gate 0.1 %). No-popping walk: WALK_RESULT.
+- **Triangles at the O1 poses** (both passes of the pre-pass), frustum only → frustum ∩ PVS: sweep0 118,596 → 55,766
+  (0.470), upstairs 40,484 → 4,340 (0.107), stairs 157,726 → 32,776 (0.208). Draw calls 14 / 4 / 18 → 14 / 2 / 8.
+- **Conservative:** from every sweep camera, 15 of 649,499 dense-ray hits land in a cluster outside the row (gate
+  0.01 %). **No popping:** the 5 cm-step walk along the O1 path (671 frames, `@slow`, ≈ 10 min) against a `?pvs=0` page:
+  worst SSIM 0.99888 (gate 0.995), 367 frames pixel-identical. Before the forward rays it was 0.974 (a doorway view).
 - **Blocked: "P4.2 a sweep behind a wall is never ranked first".** Its eyes sit at 55 % between neighbouring sweeps, i.e.
   mostly *in doorways*, and the truth is an exact BVH ray with a 5 cm margin. Per-cell line of sight can't match that
   (a 1 m cell sees a sweep from one side of a jamb and not the other: 22/160 wrong, or the walk-pair test breaks if made
