@@ -156,7 +156,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O2 | Walkmap builder: layered height field + obstacles + flood fill (no cleanup yet) | O1 | done |
 | O3 | Walkmap cleanup: clutter band, tripod carving, doorway width, stairs, SDF | O2 | done |
 | O4 | Runtime walker on the walkmap (SDF slide, height follow, layers) behind `walk.engine` | O3 | done |
-| O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | todo |
+| O5 | Switch default to walkmap; respawn/spawn/fall guard on the walkmap; delete the capsule body | O4 | done |
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
@@ -327,6 +327,19 @@ furniture (decision 1))
 **Done when**
 - The full `npm run check` passes. The probe numbers in CI match O4's.
 - There's no remaining import of the capsule body.
+
+**Result (done):**
+- `CONFIG.walk.engine = 'walkmap'`; `?walk=` and the capsule engine are gone (`createBody` deleted from `collision.js`, which keeps
+  `buildCollisionGeometry`, `createBVH` and `floorIndexAt`; the probe has no `--engine` option). If `walkmap.json` fails to load the
+  game warns and walks without collision.
+- **Respawn / fall guard:** `controller.respawn()` calls the walker's `set()` at the current position: with no room there (wall,
+  furniture) the walker's unstuck move takes the nearest walkable cell, below the floor the feet snap up. The nearest sweep isn't
+  involved. The spawn at sweep 0 (and `teleportToSweep`) already went through `set()`.
+- **Tests:** the capsule-only tests are deleted; P2.2 runs on the walker only, plus `set()` far below the floor and into a wall;
+  `O5-respawn.test.js` covers the controller. The e2e specs P2.2/P2.3/P2.4 no longer loop over engines.
+- **Gates** (`thresholds.json` `O5`, checked in `O4-walker.test.js` from the same probe run): path walks failed 0, raised 0
+  (paths, straight, random-trap), trapped 0 (straight, random-trap, off-map), `step` average ≤ 0.03 ms. The worst-case step is
+  reported, not gated: it is hypervisor noise (O4). Straight-line blocked counts stay report-only (furniture is solid).
 
 ### O6 — One material, offline chunks, smaller `house.bin`
 

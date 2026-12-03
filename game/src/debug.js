@@ -20,7 +20,6 @@ export function parseDebug(search = location.search) {
     quality: q.get('quality'),
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
-    walk: q.get('walk'), // collision engine override (O4): 'capsule' | 'walkmap'
     pvs: num(q.get('pvs')), // O8: ?pvs=0 = no precomputed-visibility culling (frustum only)
   };
 }

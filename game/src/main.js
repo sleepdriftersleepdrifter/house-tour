@@ -6,7 +6,7 @@ import { createController } from './player/controller.js';
 import { buildCollisionGeometry } from './player/collision.js';
 import { createBVHAsync } from './player/bvhAsync.js';
 import { loadWalkmap } from './player/walkmap.js';
-import { loadSpawns, sweepPose, nearestSweep, hasFallen } from './player/spawn.js';
+import { loadSpawns, sweepPose, hasFallen } from './player/spawn.js';
 import { showToast } from './ui/toast.js';
 import { createTileLoader } from './sweeps/tileLoader.js';
 import { createProjectionMaterial, panoMatrix } from './render/projectionMaterial.js';
@@ -26,8 +26,6 @@ import { initInstall } from './pwa/install.js';
 import { registerServiceWorker } from './pwa/register.js';
 
 const dbg = parseDebug();
-// Collision engine (O4): CONFIG.walk.engine, or ?walk=capsule|walkmap.
-const walkEngine = ['capsule', 'walkmap'].includes(dbg.walk) ? dbg.walk : CONFIG.walk.engine;
 const settings = createSettings();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: dbg.freeze });
 // Quality preset (P5.2): ?quality= overrides the saved choice, which overrides the automatic detection.
@@ -127,8 +125,8 @@ async function loadHouse(walkmapP, pvsP) {
   }
   if (bvhP) houseBVH = await bvhP;
   performance.mark('o10:bvh');
-  // The BVH stays for rays (sweep line of sight, depth cubes) whichever engine moves the player.
-  if (!dbg.freeze) player.setCollider(houseBVH, await walkmapP);
+  // The BVH stays for rays (sweep line of sight, depth cubes) while the walker moves the player.
+  if (!dbg.freeze) player.setCollider(await walkmapP);
   // Compile the shaders now, not on whichever later frame first sees them: otherwise the first turn after spawning
   // hitches (~1 s in software GL) and `ready` comes too early. (The atlas array is already uploaded, mipmaps included.)
   await renderer.compileAsync(scene, camera);
@@ -167,7 +165,7 @@ if (!dbg.freeze) {
     if (spawns) {
       const cam = camera.position;
       if (mixer.consumeRespawn() || hasFallen(spawns, cam.y, eyeHeight())) {
-        player.setPose(sweepPose(nearestSweep(spawns, cam.toArray()), eyeHeight()));
+        player.respawn();
         moved = true;
       }
     }
@@ -328,12 +326,12 @@ async function initSkybox() {
 
 async function init() {
   // Everything the first frame needs is requested at once: sweeps + calibration, the house (json, bin, atlases; BVH in a
-  // worker), the walkmap (2 MB; if it fails, the capsule body takes over) and the spawns. Debug modes that skip the house
-  // don't fetch it.
-  const walkmapP = !dbg.freeze && walkEngine === 'walkmap'
-    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, using the capsule body:', e); return null; })
+  // worker), the walkmap (2 MB; if it fails there is no collision and the console says so) and the spawns. Debug modes that skip
+  // the house don't fetch it.
+  const walkmapP = !dbg.freeze
+    ? loadWalkmap().catch((e) => { console.warn('walkmap failed, walking without collision:', e); return null; })
     : Promise.resolve(null);
-  // O8: the PVS works on the walkmap's walk cells, so it needs the walkmap whichever engine moves the player.
+  // O8: the PVS works on the walkmap's walk cells, so frozen frames (no walker) load the walkmap for it too.
   const pvsP = CONFIG.pvs.enabled && dbg.mode !== 'skybox'
     ? loadPvs(CONFIG.pvs.url, walkmapP.then((wm) => wm ?? loadWalkmap()))
       .catch((e) => { console.warn('pvs failed, culling by frustum only:', e); return null; })
