@@ -1,5 +1,6 @@
-// Runtime precomputed-visibility culling (O8). The visible set = three.js's per-chunk frustum culling ∩ the PVS row of
-// the eye's walk cell (render/pvsFormat.js). A chunk keeps its full index (the house.bin view) and draws from a second,
+// Runtime precomputed-visibility culling (O8). The visible set = frustum ∩ PVS: three.js's per-chunk frustum culling, and
+// per cluster the PVS row of the eye's walk cell (render/pvsFormat.js) ∩ the camera frustum (cluster bounding boxes; depth
+// cubes pass no camera, so they get the PVS alone). A chunk keeps its full index (the house.bin view) and draws from a second,
 // dynamic index holding only the triangles of its visible clusters, in their original order (so with every cluster
 // visible the draw is the unculled one, triangle for triangle). The dynamic index is rewritten only when the eye moves to
 // a cell with a different set for that chunk; a chunk with nothing visible is hidden.
@@ -37,17 +38,35 @@ export function createPvsCuller({ house, meshes, pvs }) {
     const full = index.array;
     index.array = new Uint16Array(full); // the dynamic copy the GPU draws from
     index.setUsage(THREE.DynamicDrawUsage);
-    return { mesh, index, full, cluster, first: pvs.firstCluster[k], n: keys.length, mask: null, tris: c.triangles };
+    // Cluster bounding boxes (world), for the per-cluster frustum test.
+    const boxes = keys.map(() => new THREE.Box3());
+    const v = new THREE.Vector3();
+    for (let t = 0; t < c.triangles; t++) {
+      for (let j = 0; j < 3; j++) {
+        const i = full[3 * t + j];
+        v.set(c.origin[0] + c.position[3 * i], c.origin[1] + c.position[3 * i + 1], c.origin[2] + c.position[3 * i + 2]).multiplyScalar(house.posStep);
+        boxes[cluster[t]].expandByPoint(v);
+      }
+    }
+    return { mesh, index, full, cluster, boxes, first: pvs.firstCluster[k], n: keys.length, mask: null, tris: c.triangles };
   });
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
   const vis = new Uint8Array(Math.max(...chunks.map((c) => c.n)));
-  let row = NO_ROW, applied = false, held = false, rewrites = 0;
+  let row = NO_ROW, held = false, rewrites = 0;
 
-  function apply(r) {
-    if (applied && r === row) return;
-    row = r; applied = true;
+  /** Rewrite the chunks whose visible clusters changed. `camera`: also cull clusters outside its frustum. */
+  function apply(r, camera = null) {
+    row = r;
+    if (camera) {
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
     for (const ch of chunks) {
       let key = '';
-      for (let i = 0; i < ch.n; i++) { vis[i] = r === NO_ROW || pvs.visible(r, ch.first + i) ? 1 : 0; key += vis[i]; }
+      for (let i = 0; i < ch.n; i++) {
+        vis[i] = (r === NO_ROW || pvs.visible(r, ch.first + i)) && (!camera || frustum.intersectsBox(ch.boxes[i])) ? 1 : 0;
+        key += vis[i];
+      }
       if (key === ch.mask) continue;
       ch.mask = key;
       const dst = ch.index.array, src = ch.full, cl = ch.cluster;
@@ -65,18 +84,21 @@ export function createPvsCuller({ house, meshes, pvs }) {
   }
 
   return {
-    /** Cull for an eye position (THREE.Vector3 or [x,y,z]) on walkmap layer `layer` (default: from the eye height). */
-    update(eye, layer) {
+    /**
+     * Cull for an eye position (THREE.Vector3 or [x,y,z]) on walkmap layer `layer` (default: from the eye height), and to
+     * `camera`'s frustum if given (the game frame; a depth cube passes none).
+     */
+    update(eye, layer, camera = null) {
       if (held) return;
       const [x, y, z] = Array.isArray(eye) ? eye : [eye.x, eye.y, eye.z];
-      apply(pvs.rowFor(x, z, layer ?? eyeLayer({ y })));
+      apply(pvs.rowFor(x, z, layer ?? eyeLayer({ y })), camera);
     },
     /** Draw everything (no PVS) until release(): calibration renders, the ?pvs=0 comparison. */
     hold() { held = true; apply(NO_ROW); },
     release() { held = false; },
     get held() { return held; },
     get row() { return row; },
-    /** Triangles the PVS leaves in (before frustum culling), the total, and how many chunk index rewrites so far. */
+    /** Triangles left in (PVS ∩ cluster frustum, before three's chunk frustum culling), the total, and how many chunk index rewrites so far. */
     stats: () => ({
       row, held, rewrites,
       triangles: chunks.reduce((s, c) => s + (c.mesh.visible ? c.mesh.geometry.drawRange.count / 3 : 0), 0),

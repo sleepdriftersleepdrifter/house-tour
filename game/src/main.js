@@ -56,7 +56,7 @@ const passes = { prepass: null };
 const frame = { calls: 0, triangles: 0, passes: 1 };
 const culling = { pvs: null, culler: null }; // O8: precomputed visibility (render/pvs.js), set up by loadHouse
 const render = () => {
-  culling.culler?.update(camera.position, eyeLayer(camera.position, eyeHeight()));
+  culling.culler?.update(camera.position, eyeLayer(camera.position, eyeHeight()), camera);
   if (passes.prepass) passes.prepass.render();
   else renderer.render(scene, camera);
   frame.calls = renderer.info.render.calls;

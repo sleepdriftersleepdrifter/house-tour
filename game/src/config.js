@@ -85,7 +85,7 @@ export const CONFIG = {
   // sweep, `bins` azimuths × the elevation bands between elEdgesDeg, each the nearest hit (up to maxM) over sub-rays
   // spread across the band (subAz per bin, about subElDeg apart): conservative, a ray through the band that is blocked
   // shows as blocked. enabled: cull with it (?pvs=0: frustum only). Rerun the tool after changing anything but enabled/url.
-  pvs: { url: 'data/pvs.json', enabled: true, cellMm: 1000, clusterMm: 2000, samplesPerCluster: 12, rayEpsM: 0.02,
+  pvs: { url: 'data/pvs.json', enabled: true, cellMm: 1000, clusterMm: 1000, samplesPerCluster: 12, rayEpsM: 0.02,
     eyeHeights: [1.32, 1.6], losGridMm: 200, snapMm: 300,
     horizon: { bins: 256, elEdgesDeg: [-22, -14, -6, -2, 2, 6, 14, 22], subAz: 4, subElDeg: 1, minM: 0.05, maxM: 40 } },
   // Performance (O7+). depthPrepass: in mode=projection, draw the house depth-only first, then the projection pass with

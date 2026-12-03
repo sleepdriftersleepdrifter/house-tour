@@ -161,6 +161,10 @@
   "O8": {
     "trianglesFractionMax": 0.5,
     "ssimMin": 0.995,
-    "stepM": 0.05
+    "stepM": 0.05,
+    "conservativeRays": 4000,
+    "missedHitFractionMax": 0.001,
+    "reproRows": 40,
+    "reproSweeps": 8
   }
 }

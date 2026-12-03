@@ -33,7 +33,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const align4 = (n) => (n + 3) & ~3;
 
-function loadInputs(dataDir = DATA_DIR) {
+export function loadInputs(dataDir = DATA_DIR) {
   const houseJson = JSON.parse(fs.readFileSync(path.join(dataDir, 'house.json'), 'utf8'));
   const houseBin = fs.readFileSync(path.join(dataDir, houseJson.bin));
   const house = decodeHouse(houseJson, houseBin);
@@ -134,7 +134,7 @@ export function pvsCells(wm, sweeps, cfg = CONFIG.pvs) {
 }
 
 /** Visibility rows for the given cells: { vis: Uint8Array[] (undilated), los: Uint8Array[] }. */
-function computeRows(cells, horizonSweeps, samples, sweeps, positions, index, cfg) {
+export function computeRows(cells, horizonSweeps, samples, sweeps, positions, index, cfg) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
