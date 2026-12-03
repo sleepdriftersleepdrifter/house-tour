@@ -70,7 +70,7 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
   let recycling = null;
   const lru = createLRU({ budgetBytes: budgetMB * 1048576, onEvict: (_k, rt) => { if (recycling) recycling.push(rt); else rt.dispose(); } });
   const isSpare = (k) => typeof k === 'string';
-  let renders = 0, faces = 0, steps = 0;
+  let renders = 0, faces = 0, steps = 0, spareSeq = 0;
   const jobs = new Map(); // sweep id -> { sweep, rt, cam, face, resolve, promise, keep } (O9: rendered one face per frame)
 
   const newTarget = (n = size) => new THREE.WebGLCubeRenderTarget(n, {
@@ -242,6 +242,20 @@ export function createDepthCubes({ renderer, scene, size = CONFIG.depth.size.hig
       renderer.setRenderTarget(target);
       renderer.setClearColor(clear, alpha);
     },
+    /**
+     * O9: drop queued cubes whose sweep isn't in `ids` (the blender's wanted + shown set): their target goes back to the
+     * spares and their promise resolves with null (the caller asks again if it still wants one).
+     */
+    retain(ids) {
+      for (const [id, job] of jobs) {
+        if (ids.includes(id)) continue;
+        jobs.delete(id);
+        lru.set(`spare:c${spareSeq++}`, job.rt, bytes);
+        job.resolve(null);
+      }
+    },
+    /** A spare target's texture, if any (O9: see tiles.spare()). */
+    spare: () => { const k = lru.keys().find(isSpare); return k !== undefined ? lru.peek(k).texture : null; },
     queued: () => jobs.size,
     stats: () => ({ ...lru.stats(), spares: lru.keys().filter(isSpare).length, renders, faces, steps, queued: jobs.size, format, size }),
     /** Free every cached cube (tests: the texture count must return to its baseline). */

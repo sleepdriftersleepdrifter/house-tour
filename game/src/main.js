@@ -236,7 +236,11 @@ async function initProjection() {
   const blender = createBlender({
     proj, sweeps,
     // O9: the depth cube renders one face per frame while the tiles load; the slot fades in once both are complete.
-    load: async (id) => { const [cube, depth] = await Promise.all([streamer.load1k(id), depths.request(sweeps[id], blender.keep)]); return { cube, depth }; },
+    // A cube dropped from the queue (the sweep left the wanted set meanwhile) comes back null: ask again.
+    load: async (id) => {
+      const [cube, depth] = await Promise.all([streamer.load1k(id), depths.request(sweeps[id], blender.keep)]);
+      return { cube, depth: depth ?? await depths.request(sweeps[id], blender.keep) };
+    },
   });
   // Resolution streaming (P4.5). (?res= only applies to the single-sweep test modes: showSweep / showAt.)
   const streamer = createStreamer({ tiles, blender, sweeps, maxRes: CONFIG.tiles.maxRes[preset] });
@@ -314,15 +318,20 @@ async function initProjection() {
   await compileHeld(scene, camera);
   await depths.compileAsync(meshes[0], camera);
   depths.warm();
-  // ... and the main pass's programs, with and without the pre-pass (the adaptive scale switches it): one scissored pixel.
+  if (!dbg.freeze) depths.reserve();
+  // ... and the main pass's programs, with and without the pre-pass (the adaptive scale switches it), with a panorama and a
+  // depth cube in every slot (software GL builds its texture-sampling code per bound texture format on first use): one
+  // scissored pixel.
   const scissor = renderer.getScissorTest(), wasPrepass = passes.prepass.enabled;
+  const spareCube = tiles.spare(), spareDepth = depths.spare();
+  if (spareCube && spareDepth) for (let k = 0; k < slots; k++) proj.setSlot(k, sweeps[0], spareCube, 1, spareDepth);
   renderer.setScissorTest(true);
   renderer.setScissor(0, 0, 1, 1);
   passes.prepass.enabled = true;
   passes.prepass.render();
   passes.prepass.enabled = wasPrepass;
   renderer.setScissorTest(scissor);
-  if (!dbg.freeze) depths.reserve();
+  for (let k = 0; k < slots; k++) proj.clearSlot(k);
   passes.hold--;
   passes.missed = false;
   render();
@@ -332,7 +341,7 @@ async function initProjection() {
     let since = Infinity;
     live.projection = (dt, eye) => {
       since += dt;
-      if (since >= 1 / CONFIG.selection.hz) { since = 0; streamer.setActive(selector.select(eye)); }
+      if (since >= 1 / CONFIG.selection.hz) { since = 0; streamer.setActive(selector.select(eye)); depths.retain(blender.keep); }
       streamer.update();
       return blender.update(dt, eye);
     };

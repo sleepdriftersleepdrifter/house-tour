@@ -166,5 +166,12 @@
   "O7": {
     "overdrawMax": 1.05,
     "imageDiffFracMax": 0
+  },
+  "O9": {
+    "walkSeconds": 20,
+    "longTaskMs": 50,
+    "longTasksAfterReadyMax": 0,
+    "idleSeconds": 5,
+    "idleFramesMax": 0
   }
 }

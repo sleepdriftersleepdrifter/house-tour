@@ -248,6 +248,8 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
         lru.set(key, tex, cubeBytes(res));
       }
     },
+    /** A spare cube's texture, if any (O9: bound once before `ready` so the first real frame meets no new sampler state). */
+    spare: () => { const k = lru.keys().find((key) => key.startsWith('spare:')); return k ? lru.peek(k) : null; },
     /** Replace the pinned set (keys like '12:1k'). Pinned textures survive eviction pressure until unpinned. */
     pin(keys) { pinned = new Set(keys); },
     has: (i, res) => lru.has(keyOf(i, res)) && !inflight.has(keyOf(i, res)),

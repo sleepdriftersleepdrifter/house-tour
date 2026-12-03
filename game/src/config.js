@@ -90,10 +90,10 @@ export const CONFIG = {
   // (sweeps/tileLoader.js and render/depthCubes.js recycle storage instead of reallocating it). depthTrisPerFrame: a
   // depth-cube face is drawn over several frames in slices of at most this many triangles (one face per frame at most).
   perf: { depthPrepass: true, detailDelayMs: 2500, uploadSliceMs: 8,
-    uploadBytesPerFrame: { low: 1048576, medium: 1048576, high: 1048576 },
+    uploadBytesPerFrame: { low: 2097152, medium: 4194304, high: 4194304 },
     frameBudgetMs: 20, emaAlpha: 0.1, scaleDownAfterMs: 1000, scaleUpAfterMs: 3000, scaleRetryMs: 30000, minScale: 0.5, scaleStep: 0.125,
     maxDpr: { low: 1.5, medium: 2, high: 2 }, msaa: { low: false, medium: true, high: true },
-    reserve2k: 1, depthTrisPerFrame: 15000 },
+    reserve2k: 1, depthTrisPerFrame: 10000 },
   camera: { fov: 60, near: 0.1, far: 100, eyeHeight: 1.32 },
   // Settings (P5.2): defaults, slider ranges and the automatic quality preset's detection rules.
   settings: {
