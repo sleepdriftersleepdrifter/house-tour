@@ -172,7 +172,7 @@
     "ssimMin": 0.995,
     "stepM": 0.05,
     "conservativeRays": 4000,
-    "missedHitFractionMax": 0.001,
+    "missedHitFractionMax": 0.0001,
     "reproRows": 40,
     "reproSweeps": 8
   }

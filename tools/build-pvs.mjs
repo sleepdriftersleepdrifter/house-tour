@@ -9,7 +9,8 @@
 //    sweeps[]). Line-of-sight eye points: those plus every walkmap cell of the cell on a losGridMm grid.
 // 2. Cluster samples: the centroids of the cluster's `samplesPerCluster` largest triangles, then as many more spread evenly
 //    (in index order) over the rest.
-// 3. Visible: some ray eye → sample is clear of the BVH up to rayEpsM short of the sample. Then each row's set is OR-ed
+// 3. Visible: some ray eye → sample is clear of the BVH up to rayEpsM short of the sample, or a forward ray (forwardRays
+//    directions on a Fibonacci sphere from every line-of-sight eye point) hits the cluster first. Then each row's set is OR-ed
 //    with the rows of the walk cells it touches (dilation by one cell: covers sampling gaps and the eye crossing a border).
 // 4. Candidates: sweep s is a candidate of a cell if the ray from the sweep's camera to some line-of-sight eye point is
 //    clear up to selection.losEpsM short of it (the selector's old runtime test).
@@ -22,7 +23,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as THREE from '../game/node_modules/three/build/three.module.js';
-import { createBVH } from '../game/src/player/collision.js';
+import { MeshBVH } from '../game/node_modules/three-mesh-bvh/src/index.js';
 import { CONFIG } from '../game/src/config.js';
 import { decodeHouse, mergeWorld } from '../game/src/render/houseFormat.js';
 import { chunkClusters, squareLabels, encodeDistance, PVS_FORMAT, PVS_VERSION, NO_ROW } from '../game/src/render/pvsFormat.js';
@@ -45,9 +46,11 @@ export function loadInputs(dataDir = DATA_DIR) {
 
 /** Cluster ids per chunk, and each cluster's sample points (world, Float64Array xyz...). */
 export function clusterSamples(house, cfg = CONFIG.pvs) {
-  const counts = [], samples = [];
+  const counts = [], samples = [], triCluster = [];
   for (const c of house.chunks) {
     const { cluster, keys } = chunkClusters(c, house.posStep, cfg.clusterMm);
+    const first = samples.length;
+    for (const id of cluster) triCluster.push(first + id);
     counts.push(keys.length);
     const tris = keys.map(() => []);
     const P = (v, k) => (c.origin[k] + c.position[3 * v + k]) * house.posStep;
@@ -68,7 +71,7 @@ export function clusterSamples(house, cfg = CONFIG.pvs) {
       samples.push(Float64Array.from(pts.flatMap((x) => x.c)));
     }
   }
-  return { counts, samples };
+  return { counts, samples, triCluster: Uint16Array.from(triCluster) };
 }
 
 /**
@@ -134,11 +137,11 @@ export function pvsCells(wm, sweeps, cfg = CONFIG.pvs) {
 }
 
 /** Visibility rows for the given cells: { vis: Uint8Array[] (undilated), los: Uint8Array[] }. */
-export function computeRows(cells, horizonSweeps, samples, sweeps, positions, index, cfg) {
+export function computeRows(cells, horizonSweeps, samples, sweeps, positions, index, cfg, triCluster) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
-  const bvh = createBVH(geo);
+  const bvh = new MeshBVH(geo, { indirect: true }); // indirect: faceIndex stays the merged triangle order (triCluster)
   const ray = new THREE.Ray();
   const clear = (ox, oy, oz, tx, ty, tz, eps) => {
     const dx = tx - ox, dy = ty - oy, dz = tz - oz, d = Math.hypot(dx, dy, dz);
@@ -159,6 +162,17 @@ export function computeRows(cells, horizonSweeps, samples, sweeps, positions, in
         for (let e = 0; e < E && !hit; e++) hit = clear(eyes[3 * e], eyes[3 * e + 1], eyes[3 * e + 2], p[k], p[k + 1], p[k + 2], cfg.rayEpsM);
       }
       if (hit) v[c >> 3] |= 1 << (c & 7);
+    }
+    // Forward rays: a Fibonacci sphere from every line-of-sight eye point; every cluster they hit is visible.
+    const F = cfg.forwardRays;
+    for (let e = 0; e < losEyes.length; e += 3) {
+      ray.origin.set(losEyes[e], losEyes[e + 1], losEyes[e + 2]);
+      for (let k = 0; k < F; k++) {
+        const y = 1 - 2 * (k + 0.5) / F, r = Math.sqrt(1 - y * y), a = k * Math.PI * (3 - Math.sqrt(5));
+        ray.direction.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        const h = bvh.raycastFirst(ray, THREE.DoubleSide);
+        if (h) { const c = triCluster[h.faceIndex]; v[c >> 3] |= 1 << (c & 7); }
+      }
     }
     for (let i = 0; i < S; i++) {
       const [sx, sy, sz] = sweeps[i].pos;
@@ -193,13 +207,13 @@ export function computeRows(cells, horizonSweeps, samples, sweeps, positions, in
 /** Build the PVS. Returns { json, bin, header }. */
 export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers = Math.min(4, os.availableParallelism?.() ?? 4) } = {}) {
   const { house, houseBin, wm, wmBin, sweeps } = loadInputs(dataDir);
-  const { counts, samples } = clusterSamples(house, cfg);
+  const { counts, samples, triCluster } = clusterSamples(house, cfg);
   const { nx, nz, cells, index: idx, touching } = pvsCells(wm, sweeps, cfg);
   const { position, index } = mergeWorld(house);
   const jobs = Array.from({ length: Math.max(1, workers) }, (_, w) => cells.filter((_, k) => k % workers === w));
   const parts = await Promise.all(jobs.map((job, w) => new Promise((resolve, reject) => {
     const hs = sweeps.map((_, i) => i).filter((i) => i % workers === w);
-    const wk = new Worker(fileURLToPath(import.meta.url), { workerData: { pvsJob: { cells: job, horizonSweeps: hs, samples, sweeps, position, index, cfg } } });
+    const wk = new Worker(fileURLToPath(import.meta.url), { workerData: { pvsJob: { cells: job, horizonSweeps: hs, samples, sweeps, position, index, cfg, triCluster } } });
     wk.once('message', resolve);
     wk.once('error', reject);
   })));
@@ -240,7 +254,7 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
     frame: 'three.js Y-up metres; cell (cx,cz) on layer l covers originMm + (cx,cz)*cellMm on X/Z; index = l*nx*nz + cz*nx + cx',
     bin: 'pvs.bin', cellMm: cfg.cellMm, snapMm: cfg.snapMm, originMm: wm.header.originMm, nx, nz, layers: L,
     clusterMm: cfg.clusterMm, clusters: C, chunkClusters: counts, sweeps: sweeps.length, rows: cells.length,
-    params: { samplesPerCluster: cfg.samplesPerCluster, rayEpsM: cfg.rayEpsM, eyeHeights: cfg.eyeHeights, losGridMm: cfg.losGridMm, losEpsM: CONFIG.selection.losEpsM, dilateCells: 1 },
+    params: { samplesPerCluster: cfg.samplesPerCluster, forwardRays: cfg.forwardRays, rayEpsM: cfg.rayEpsM, eyeHeights: cfg.eyeHeights, losGridMm: cfg.losGridMm, losEpsM: CONFIG.selection.losEpsM, dilateCells: 1 },
     horizon: { bins: H.bins, elEdgesDeg: H.elEdgesDeg, subAz: H.subAz, subElDeg: H.subElDeg, minM: H.minM, maxM: H.maxM },
     sections, binBytes: bin.length, binSha256: sha(bin),
     houseBinSha256: sha(houseBin), walkmapBinSha256: sha(wmBin),
@@ -259,8 +273,8 @@ export async function buildPvs({ dataDir = DATA_DIR, cfg = CONFIG.pvs, workers =
 }
 
 if (!isMainThread && workerData?.pvsJob) {
-  const { cells, horizonSweeps, samples, sweeps, position, index, cfg } = workerData.pvsJob;
-  parentPort.postMessage(computeRows(cells, horizonSweeps, samples, sweeps, position, index, cfg));
+  const { cells, horizonSweeps, samples, sweeps, position, index, cfg, triCluster } = workerData.pvsJob;
+  parentPort.postMessage(computeRows(cells, horizonSweeps, samples, sweeps, position, index, cfg, triCluster));
 } else if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, v) => (x.startsWith('--') ? [...a, [x.slice(2), v[i + 1]]] : a), []));
   const outDir = path.resolve(here, args.out ?? DATA_DIR);

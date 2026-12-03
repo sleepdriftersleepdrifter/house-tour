@@ -91,12 +91,12 @@ test('O8 the selector casts no BVH rays', () => {
 
 test('O8 reproducible: a sample of rows and horizon tables rebuilt from scratch matches pvs.bin', () => {
   const { house: h, wm: w, sweeps: sw } = loadInputs();
-  const { samples } = clusterSamples(h);
+  const { samples, triCluster } = clusterSamples(h);
   const { cells } = pvsCells(w, sw);
   const pick = cells.map((c, r) => [c, r]).filter((_, r) => r % Math.ceil(cells.length / T.reproRows) === 0);
   const hs = sw.map((_, i) => i).filter((i) => i % Math.ceil(sw.length / T.reproSweeps) === 0);
   const { position, index } = mergeWorld(h);
-  const out = computeRows(pick.map(([c]) => c), hs, samples, sw, position, index, CONFIG.pvs);
+  const out = computeRows(pick.map(([c]) => c), hs, samples, sw, position, index, CONFIG.pvs, triCluster);
   pick.forEach(([, r], k) => {
     const visRaw = out.vis[k], los = out.los[k];
     for (let c = 0; c < pvs.clusters; c++) if ((visRaw[c >> 3] >> (c & 7)) & 1) expect(pvs.visible(r, c), `row ${r} cluster ${c}`).toBe(true);
