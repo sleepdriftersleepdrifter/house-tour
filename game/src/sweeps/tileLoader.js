@@ -22,8 +22,9 @@ const budgetError = (msg) => Object.assign(new Error(msg), { name: 'BudgetError'
  *                  face index (0 +X … 5 -Z); tileOrder = { swap, flipX, flipY } places tile file (x, y) in a face.
  *                  pacer (O9, render/pacer.js): uploads go through its per-frame byte budget (needed cubes first,
  *                  prefetches last); without one, a batch is uploaded in CONFIG.perf.uploadSliceMs slices (O10).
+ *                  recycleAborted (O9): an aborted load's cube becomes a spare instead of being freed.
  */
-export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY, tileOrder = {}, useWorker = typeof Worker !== 'undefined', pacer = null }) {
+export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.baseUrl, budgetBytes = CONFIG.tiles.budgetMB * 1048576, faceMap = IDENTITY, tileOrder = {}, useWorker = typeof Worker !== 'undefined', pacer = null, recycleAborted = false }) {
   // Tile file (x, y) -> (column, row) inside its face.
   const place = (x, y, n) => {
     let col = tileOrder.swap ? y : x, row = tileOrder.swap ? x : y;
@@ -157,9 +158,10 @@ export function createTileLoader({ renderer, sweeps, baseUrl = CONFIG.tiles.base
   let spareId = 0;
   function release(key, entry) {
     entry.controller.abort();
-    // O9: the aborted cube's storage stays as a spare (same bytes, so still within budget) for the next cube of its size.
+    // O9 (`recycleAborted`, walking): the aborted cube's storage stays as a spare (same bytes, so still within budget) for
+    // the next cube of its size. Otherwise an abort frees it.
     lru.delete(key);
-    if (disposing) entry.texture.dispose();
+    if (disposing || !recycleAborted) entry.texture.dispose();
     else lru.set(`spare:${entry.texture.userData.res}:r${spareId++}`, entry.texture, entry.texture.userData.bytes);
     inflight.delete(key);
     aborted++;

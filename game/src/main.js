@@ -89,9 +89,22 @@ addEventListener('resize', resize);
 const tilesCtx = { tiles: null, sweeps: null, calibration: null };
 const markReady = installDebug({ quality: preset, settings, renderer, camera, scene, render, mixer, player: dbg.freeze ? null : player, get tiles() { return tilesCtx.tiles; }, frame, pacer, scaler }, dbg);
 /** Compile with frames held (O9): KHR_parallel_shader_compile, where available, links without blocking (three polls it). */
+// Without the extension three's compileAsync can't tell when a link is done, and the first draw blocks on it. A fence
+// after the compile commands can be polled without blocking: once it has signalled, the GPU process has worked through
+// them, and the first draw no longer waits for the link (O9).
+const parallelCompile = renderer.extensions.has('KHR_parallel_shader_compile');
+async function gpuCaughtUp(timeoutMs = 3000) {
+  if (parallelCompile) return;
+  const gl = renderer.getContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!sync) return;
+  gl.flush();
+  const t0 = performance.now();
+  while (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t0 < timeoutMs) await new Promise((r) => setTimeout(r, 4));
+  gl.deleteSync(sync);
+}
 async function compileHeld(...args) {
   passes.hold++;
-  try { await renderer.compileAsync(...args); } finally { passes.hold--; }
+  try { await renderer.compileAsync(...args); await gpuCaughtUp(); } finally { passes.hold--; }
   if (passes.hold === 0 && passes.missed) { passes.missed = false; render(); }
 }
 resize();
@@ -210,7 +223,7 @@ async function initTiles() {
   const [{ sweeps }, cal] = await Promise.all([CONFIG.sweepsUrl, CONFIG.calibrationUrl].map((u) => fetch(u).then((r) => r.json())));
   tilesCtx.sweeps = sweeps;
   tilesCtx.calibration = cal;
-  tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder, pacer });
+  tilesCtx.tiles = createTileLoader({ renderer, sweeps, budgetBytes: CONFIG.tiles.budgetMBByPreset[preset] * 1048576, faceMap: cal.faceMap, tileOrder: cal.tileOrder, pacer, recycleAborted: !dbg.freeze });
   // O9: cube storage is allocated now, not in play, where a fresh 2k cube costs a ~45 ms GPU frame under software GL:
   // reserve2k spare 2k cubes, then spare 1k cubes up to the budget. Loads recycle them.
   if (!dbg.freeze) {
@@ -317,6 +330,7 @@ async function initProjection() {
   setMeshtex(false);
   await compileHeld(scene, camera);
   await depths.compileAsync(meshes[0], camera);
+  await gpuCaughtUp();
   depths.warm();
   if (!dbg.freeze) depths.reserve();
   // ... and the main pass's programs, with and without the pre-pass (the adaptive scale switches it), with a panorama and a
