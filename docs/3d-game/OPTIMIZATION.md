@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | done |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (re-measuring with O8) |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (with O8 merged the walk still has 1–3 long tasks of 50–101 ms and the worst frame work reaches 22–23 ms > 20; see the O9 result) |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -481,6 +481,14 @@ gate holds only on a fast run of the software-GL machine.
   50–66 ms remain, all at the two spots of the walk where ~115k triangles are in view. There the lean main pass alone costs
   21–24 ms of GPU time on a fast run (timed with a 1-pixel readPixels sync at sweep 17, 160×90), so no pacing can keep that frame under 50 ms;
   cutting the triangles is O8 (PVS, ≥ 50 % fewer). Re-run the walk after O8 lands.
+- **Re-measured after merging O8 (2026-12-03):** depth cubes now draw their own copy of the chunks (shared vertex buffers,
+  own index buffers and PVS culler), so a cube sliced over frames doesn't re-cull the game frame's chunks. Main frames
+  are much cheaper (5–9 draws), but the gate still fails: 9 walk runs gave 0, 1, 0, 1, 2, 2, 1, 1, 3 long tasks of 50–83 ms
+  (p95 frame interval 33 ms, i.e. a fast run), and the worst frame's main-thread work reached 19.7 / 22.2 ms in two runs
+  (budget 20). The long tasks are native GPU waits on frames with a depth slice and an upload or two, several of them at
+  the walk's teleport moments, where O8's culler rewrites and re-uploads many chunk index buffers in one frame. A 2 MB
+  upload budget (1–2 per run) and 5k-triangle depth slices (1–3 per run, worst frame work 23.2 ms) didn't help, so both
+  stay at 4 MB / 10k (the values P4.5 was verified with: 2k max 707 ms). Gate not loosened; status stays blocked.
 
 ### O10 — Load path
 
