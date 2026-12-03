@@ -160,7 +160,7 @@ There are two independent tracks after O1: **collision (O2–O5)** and **renderi
 | O6 | Single-material mesh: atlas texture array + offline pre-chunking + quantized `house.bin` | O1 | done |
 | O7 | Depth pre-pass + overdraw metric | O6 | done |
 | O8 | Precomputed visibility: chunk PVS + sweep candidates per walk cell | O3, O6 | todo |
-| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | todo |
+| O9 | Frame pacing: time-sliced depth cubes/uploads, adaptive render scale, per-preset DPR/MSAA | O7 | blocked (walk gate flaky: the lean main pass alone is 21–24 ms GPU at 115k-triangle views, > 50 ms on a slow runner; needs O8's PVS) |
 | O10 | Load path: parallel fetches, BVH off the main thread, bundle trim | O6 | done |
 | O11 | Rebuild the site, update PLAN/README facts, optional device check | O5, O8, O9, O10 | todo |
 
@@ -421,6 +421,40 @@ main pass); frames with and without the pre-pass are pixel-identical (`O7-prepas
   `desktop-serial` project (`@serial`), and no single frame's main-thread work > `perf.frameBudgetMs`.
 - Idle for 5 s renders 0 frames.
 - P4.5's 2k-latency threshold doesn't regress.
+
+**Result (blocked, 2026-12-03):** everything below is in, and every Done-when item passes except that the walk's 0-long-task
+gate holds only on a fast run of the software-GL machine.
+- Why the long tasks are GPU time: headless SwiftShader composites in software, so every frame that draws the canvas reads
+  it back (`Commit → GLES2::ReadPixels → WaitForCmd`) and the main thread waits for *all* GPU work queued in that frame.
+- `render/pacer.js`: one per-frame scheduler. Texture uploads (tile cubes, atlas tiles) go through a queue of at most
+  `perf.uploadBytesPerFrame` (4 MB; Low 2 MB) and `perf.uploadSliceMs` per frame, needed 1k first, 2k next, prefetch last;
+  cancelled uploads cost nothing. It accounts every frame's main-thread work (game loop + pacer, by rAF timestamp).
+- Depth cubes (`render/depthCubes.js`): `request()` renders at most one face per frame, and a face is split into slices of
+  ≤ `perf.depthTrisPerFrame` (10k) triangles (software GL is vertex-bound, so fewer pixels don't help). The blend slot
+  fades in once all six faces are done. Queued cubes the blender no longer wants are dropped.
+- GPU storage is allocated before `ready`, not in play (a fresh 2k cube = a 45 ms GPU frame, its first upload clears it):
+  spare tile cubes up to the budget (1 × 2k + 1k), depth targets up to their LRU budget, the detail atlas array; then
+  recycled (an evicted / aborted cube's storage goes to the next cube of its size). The detail atlas uploads its own mip
+  chain (tiles scaled down above 512 px, the 512 px atlas below) instead of `generateMipmap` (330 ms for 2k), and three's
+  `generateMipmap` of the empty storage at init is off. Tile JPEGs are decoded one at a time in the worker (a burst took
+  every core from the software rasterizer).
+- `render/adaptiveScale.js`: frame-time EMA; levels lean (minScale without the O7 pre-pass, which doubles the vertex work)
+  → minScale … 1; over `perf.frameBudgetMs` (20) for 1 s → step down, under for 3 s → step up, steps sized by the predicted
+  frame time (∝ pixels); a level left over budget isn't re-entered for `scaleRetryMs`. Walking starts lean. Pixel ratio
+  capped by `perf.maxDpr` (Low 1.5, Medium/High 2). MSAA off on Low (`perf.msaa`), no replacement (§6). `?adaptive=0` = fixed.
+- Render-on-demand kept; renders from outside the loop (teleport, resize, settings) are coalesced into the loop's frame.
+- Shader stalls: three uses `KHR_parallel_shader_compile` where it exists (compileAsync, frames held meanwhile). SwiftShader
+  lacks it: there a fence after the compile commands is polled until the GPU process caught up, then every program is used
+  once before `ready` (a scissored pixel with a panorama and a depth cube in every slot: software GL also builds its
+  sampling code per bound texture format on first use). Remaining link stalls before `ready`: 2–4 long tasks, the worst
+  ~300–540 ms of native time (reported in `test-results/perf-pacing.json`, not gated). None after `ready`.
+- Measured (`O9-pacing.spec.js`, desktop-serial, 320×180, High): long tasks > 50 ms after `ready` in the 20 s walk
+  **140 → 0** on a fast run (p95 frame interval 33 ms); worst frame main-thread work **9.5–16 ms** (budget 20); idle 5 s =
+  **0 frames**; depth cube = 6 faces in 46 frames, ≤ 1 per frame; P4.5 2k latency max **707 ms** (≤ 1500), Low 72/75 MB.
+- **Blocked on:** when the VM runs 2–3× slower (seen in about half the runs here, p95 interval 50 ms), 6–13 long tasks of
+  50–66 ms remain, all at the two spots of the walk where ~115k triangles are in view. There the lean main pass alone costs
+  21–24 ms of GPU time on a fast run (timed with a 1-pixel readPixels sync at sweep 17, 160×90), so no pacing can keep that frame under 50 ms;
+  cutting the triangles is O8 (PVS, ≥ 50 % fewer). Re-run the walk after O8 lands.
 
 ### O10 — Load path
 
