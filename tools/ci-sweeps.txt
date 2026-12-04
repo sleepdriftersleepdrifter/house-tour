@@ -47,3 +47,8 @@ f5fcb97059f64ba8aa52cb0a3161412e
 42deedc6f92f4dc29410ef58bdc774c7
 # e2e-only: the site root opens in projection mode; P5.3 (no 404s) also prefetches this neighbour of sweep 0.
 53e35876c3f04728978114b52f0b8233
+# e2e-only: the start sweep 127 (CONFIG.player.startSweep) and the neighbours the load prefetches (124, 125, 126).
+e771697d446b4e2a9379a5585ce681f4
+c403c2800f0e411c95c638805b8d462f
+d53be03affd146b8b10220f49ca65279
+9bf48666768440089a049c4bffed7d8c

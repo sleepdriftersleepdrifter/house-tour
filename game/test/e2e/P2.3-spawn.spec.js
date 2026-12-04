@@ -1,4 +1,4 @@
-// P2.3: spawn at sweep 0, recover from a fall below the floor within 1 s, R returns to the nearest sweep.
+// P2.3: spawn at the start sweep (CONFIG.player.startSweep = 127, yaw -81), recover from a fall below the floor within 1 s, R returns to the nearest sweep.
 import { test, expect } from '@playwright/test';
 
 test.describe.configure({ timeout: 120000 });
@@ -9,11 +9,11 @@ test(`P2.3 @desktop spawn, fall recovery and R key`, async ({ page }, info) => {
   const player = () => page.evaluate(() => window.__game.getPlayer());
   expect((await player()).engine).toBe('walkmap');
   const sweeps = (await (await page.request.get('/data/spawns.json')).json()).sweeps;
-  const s0 = sweeps.find((s) => s.i === 0);
+  const s0 = { ...sweeps.find((s) => s.i === 127), yawDeg: -81 }; // CONFIG.player.startSweep / startYawDeg
 
-  // Spawn: at sweep 0, facing its yaw.
+  // Spawn: at the start sweep, facing the start yaw.
   const p0 = await player();
-  console.log(`P2.3 spawn: pos ${p0.pos.map((v) => v.toFixed(2))}, yaw ${p0.yaw.toFixed(1)} (sweep0 yaw ${s0.yawDeg})`);
+  console.log(`P2.3 spawn: pos ${p0.pos.map((v) => v.toFixed(2))}, yaw ${p0.yaw.toFixed(1)} (start yaw ${s0.yawDeg})`);
   expect(Math.hypot(p0.pos[0] - s0.floor[0], p0.pos[2] - s0.floor[2])).toBeLessThan(0.3);
   expect(Math.abs(((p0.yaw - s0.yawDeg + 540) % 360) - 180)).toBeLessThan(1);
 
