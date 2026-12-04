@@ -21,11 +21,29 @@ export function parseDebug(search = location.search) {
     depthFormat: q.get('depthFormat'),
     occlusion: num(q.get('occlusion')),
     pvs: num(q.get('pvs')), // O8: ?pvs=0 = no precomputed-visibility culling (frustum only)
+    coords: q.get('coords') === '1', // ?coords=1: live camera position/yaw readout (tap/click it to copy startPos)
     adaptive: num(q.get('adaptive')), // O9: 0 = fixed render scale (no adaptive DPR, the depth pre-pass stays on)
   };
 }
 
 const D2R = Math.PI / 180;
+
+// ?coords=1: on-screen readout of the camera position (game coords, Y-up) and yaw, formatted like CONFIG.player.startPos.
+export function installCoordsOverlay(camera) {
+  const el = document.createElement('pre');
+  el.id = 'coords-debug';
+  el.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);margin:0;padding:6px 10px;background:rgba(0,0,0,.7);' +
+    'color:#0f0;font:12px/1.4 monospace;z-index:99999;border-radius:6px;white-space:pre;user-select:all;pointer-events:auto';
+  document.body.appendChild(el);
+  const tick = () => {
+    const p = camera.position;
+    const yaw = Math.round(((camera.rotation.y / D2R) % 360 + 540) % 360 - 180);
+    el.textContent = `startPos: [${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}]\nyawDeg: ${yaw}`;
+    requestAnimationFrame(tick);
+  };
+  tick();
+  el.addEventListener('click', () => navigator.clipboard?.writeText(el.textContent).catch(() => {}));
+}
 
 // Installs window.__game. `ctx` = { renderer, camera, scene, render(), mixer, player, frame (last game frame counts) }.
 export function installDebug(ctx, dbg) {
