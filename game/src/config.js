@@ -21,7 +21,9 @@ export const CONFIG = {
   player: {
     // Sweep 2: open floor with a clear run toward -Z (the old spot was inside the staircase).
     spawnsUrl: './data/spawns.json', fallRescueM: 3, // fall guard: feet this far below the lowest floor -> nearest sweep
-    startPos: [0.06, 1.33, 3.52], walkSpeed: 1.6, runSpeed: 3.2, accel: 10, maxDt: 0.05, maxPitchDeg: 89,
+    // Start in the big top-floor living room: sweep 127 facing startYawDeg (startPos is the pose before spawns.json loads).
+    startSweep: 127, startYawDeg: -81,
+    startPos: [-14.81, 3.90, -6.95], walkSpeed: 1.6, runSpeed: 3.2, accel: 10, maxDt: 0.05, maxPitchDeg: 89,
     // Player body (P2.2). Feet-up circle, walker.js; the camera sits camera.eyeHeight above the feet.
     radius: 0.25, height: 1.5, stepUp: 0.3, gravity: 9.8, terminalVelocity: 20, maxSlopeDeg: 50,
     floorHeights: [0, 2.92], // floor index = nearest below the midpoint rule (y < 1.46 -> 0)

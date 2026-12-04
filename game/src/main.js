@@ -57,7 +57,7 @@ if (dbg.freeze) {
   camera.position.set(...CONFIG.viewer.startPos);
   camera.lookAt(...CONFIG.viewer.startTarget);
 } else {
-  player.setPose({ pos: CONFIG.player.startPos, yawDeg: 0, pitchDeg: 0 });
+  player.setPose({ pos: CONFIG.player.startPos, yawDeg: CONFIG.player.startYawDeg, pitchDeg: 0 });
 }
 
 // The frame. initProjection swaps in the depth pre-pass (O7), which draws the house twice: depth-only, then EQUAL.
@@ -461,7 +461,7 @@ async function init() {
   if (dbg.freeze) return;
   spawns = await spawnsP;
   // Spawn at sweep 0 unless the URL placed the camera explicitly.
-  if (!dbg.cam) player.setPose(sweepPose(spawns.find((s) => s.i === 0), eyeHeight()));
+  if (!dbg.cam) player.setPose({ ...sweepPose(spawns.find((s) => s.i === CONFIG.player.startSweep), eyeHeight()), yawDeg: CONFIG.player.startYawDeg });
   window.__game.teleportToSweep = async (i) => { player.setPose(sweepPose(spawns.find((s) => s.i === i), eyeHeight())); render(); };
 }
 
