@@ -20,7 +20,7 @@ import { loadPvs, createPvsCuller, eyeLayer } from './render/pvs.js';
 import { createSelector } from './sweeps/selector.js';
 import { createBlender } from './render/blender.js';
 import { createStreamer } from './sweeps/streamer.js';
-import { parseDebug, installDebug } from './debug.js';
+import { parseDebug, installDebug, installCoordsOverlay } from './debug.js';
 import { createSettings, detectPreset, deviceFacts, resolveQuality } from './settings.js';
 import { createSettingsPanel } from './ui/settingsPanel.js';
 import { showUpdateToast } from './ui/updateToast.js';
@@ -52,6 +52,7 @@ const mixer = createMixer();
 const player = createController(camera, mixer);
 const eyeHeight = () => settings.get().eyeHeight;
 player.setEyeHeight(eyeHeight());
+if (dbg.coords) installCoordsOverlay(camera);
 if (dbg.freeze) {
   camera.position.set(...CONFIG.viewer.startPos);
   camera.lookAt(...CONFIG.viewer.startTarget);
